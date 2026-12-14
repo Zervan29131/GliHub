@@ -15,6 +15,7 @@ dependencies = [
     "psutil>=6.0.0",
     "numpy>=1.26.0",
     "pillow>=10.4.0",
+    "cryptography>=43.0.0",
 ]
 
 [project.optional-dependencies]
@@ -49,7 +50,16 @@ ocr = [
     "opencv-python-headless>=4.10.0",
 ]
 
-# === 3 Hardware Deployment Tier Presets ===
+# === Certified Hardware Deployment Tier Presets ===
+# P1-01: keep training/export separated from production runtime inference
+ai-lite = [
+    "onnxruntime>=1.19.0",
+    "opencv-python-headless>=4.10.0",
+]
+ai-standard = [
+    "onnxruntime>=1.19.0",
+    "opencv-python-headless>=4.10.0",
+]
 cpu-int8 = [
     "onnxruntime>=1.19.0",
     "opencv-python-headless>=4.10.0",
@@ -57,7 +67,10 @@ cpu-int8 = [
 local-q4 = [
     "onnxruntime>=1.19.0",
     "opencv-python-headless>=4.10.0",
-    "ultralytics>=8.4.0",
+]
+gpu = [
+    "onnxruntime-gpu>=1.19.0; sys_platform == 'linux' or sys_platform == 'win32'",
+    "opencv-python-headless>=4.10.0",
 ]
 export = [
     "ultralytics>=8.4.0",

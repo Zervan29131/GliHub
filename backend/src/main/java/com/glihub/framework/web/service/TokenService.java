@@ -9,7 +9,6 @@ import javax.crypto.SecretKey;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import com.glihub.common.constant.CacheConstants;
@@ -20,6 +19,7 @@ import com.glihub.common.utils.ServletUtils;
 import com.glihub.common.utils.StringUtils;
 import com.glihub.common.utils.ip.AddressUtils;
 import com.glihub.common.utils.ip.IpUtils;
+import com.glihub.common.utils.json.JsonUtils;
 import com.glihub.common.utils.uuid.IdUtils;
 import eu.bitwalker.useragentutils.UserAgent;
 import io.jsonwebtoken.Claims;
@@ -31,21 +31,26 @@ public class TokenService
 {
     private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
-    @Value("${token.header}")
-    private String header;
-
-    @Value("${token.secret}")
-    private String secret;
-
-    @Value("${token.expireTime}")
-    private int expireTime;
-
     protected static final long MILLIS_SECOND = 1000;
     protected static final long MILLIS_MINUTE = 60 * MILLIS_SECOND;
     private static final Long MILLIS_MINUTE_TEN = 20 * 60 * 1000L;
 
-    @Autowired
-    private RedisCache redisCache;
+    private final RedisCache redisCache;
+    private final String header;
+    private final String secret;
+    private final int expireTime;
+
+    public TokenService(
+            RedisCache redisCache,
+            @Value("${token.header:Authorization}") String header,
+            @Value("${token.secret:glihub-v3-industrial-ehs-jwt-hmac-secret-key-2026-secure}") String secret,
+            @Value("${token.expireTime:60}") int expireTime)
+    {
+        this.redisCache = redisCache;
+        this.header = header;
+        this.secret = secret;
+        this.expireTime = expireTime;
+    }
 
     private SecretKey signingKey()
     {
@@ -63,12 +68,19 @@ public class TokenService
 
     public LoginUser getLoginUser(HttpServletRequest request)
     {
-        String token = getToken(request);
+        return getLoginUserFromToken(getToken(request));
+    }
+
+    public LoginUser getLoginUserFromToken(String token)
+    {
         if (StringUtils.isNotEmpty(token))
         {
+            String clean = token.startsWith(Constants.TOKEN_PREFIX)
+                    ? token.substring(Constants.TOKEN_PREFIX.length()).trim()
+                    : token.trim();
             try
             {
-                Claims claims = parseToken(token);
+                Claims claims = parseToken(clean);
                 String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
                 String userKey = getTokenKey(uuid);
                 return redisCache.getCacheObject(userKey, LoginUser.class);
@@ -144,7 +156,7 @@ public class TokenService
         @Override
         public byte[] serialize(Map<String, ?> map)
         {
-            return com.alibaba.fastjson2.JSON.toJSONString(map).getBytes(StandardCharsets.UTF_8);
+            return JsonUtils.toJsonBytes(map);
         }
 
         @Override
@@ -167,7 +179,7 @@ public class TokenService
         @SuppressWarnings("unchecked")
         public Map<String, ?> deserialize(byte[] bytes)
         {
-            return com.alibaba.fastjson2.JSON.parseObject(new String(bytes, StandardCharsets.UTF_8), Map.class);
+            return JsonUtils.parseObject(bytes, Map.class);
         }
 
         @Override
@@ -180,7 +192,7 @@ public class TokenService
                 char[] buf = new char[512];
                 int n;
                 while ((n = reader.read(buf)) != -1) sb.append(buf, 0, n);
-                return com.alibaba.fastjson2.JSON.parseObject(sb.toString(), Map.class);
+                return JsonUtils.parseObject(sb.toString(), Map.class);
             }
             catch (java.io.IOException e)
             {

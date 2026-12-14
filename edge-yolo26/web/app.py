@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
+import re
+import shutil
 from typing import Any, Dict, List, Optional
+import uuid
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 
 from core.config_loader import ConfigManager
 from core.pipeline import EdgePipelineService
@@ -25,7 +30,11 @@ class RoiUpdateRequest(BaseModel):
 class OtaRequest(BaseModel):
     download_url: str
     target_filename: str
-    expected_sha256: Optional[str] = None
+    manifest: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ReplayRequest(BaseModel):
+    event_ids: Optional[List[str]] = None
 
 
 DEBUG_HTML = """<!DOCTYPE html>
@@ -232,9 +241,28 @@ setInterval(refreshStatus, 4000);
 """
 
 
+class _EdgeSecretRedactor(logging.Filter):
+    _PAT = re.compile(r"(?i)(x-edge-[a-z-]+|authorization|token|secret|password)=([^\s,;]+)")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = self._PAT.sub(r"\1=[REDACTED]", record.msg)
+        return True
+
+
 def create_edge_app(config_path: Optional[Path] = None, start_loops: bool = True) -> FastAPI:
     cfg_mgr = ConfigManager(config_path)
     pipeline = EdgePipelineService(cfg_mgr)
+
+    log_dir = Path(cfg_mgr.resolve_path(cfg_mgr.config.sqlite_path)).parent / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    edge_logger = logging.getLogger("glihub.edge")
+    if not edge_logger.handlers:
+        edge_logger.setLevel(logging.INFO)
+        fh = RotatingFileHandler(log_dir / "edge-yolo26.log", maxBytes=10 * 1024 * 1024, backupCount=3, encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s - %(message)s"))
+        fh.addFilter(_EdgeSecretRedactor())
+        edge_logger.addHandler(fh)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -261,6 +289,30 @@ def create_edge_app(config_path: Optional[Path] = None, start_loops: bool = True
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        rid = (request.headers.get("X-Request-Id") or "").strip() or uuid.uuid4().hex[:16]
+        request.state.request_id = rid
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = rid
+        response.headers["X-Contract-Version"] = "3.0"
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def unified_http_exception_handler(request: Request, exc: HTTPException):
+        rid = getattr(request.state, "request_id", None) or (request.headers.get("X-Request-Id") or "").strip()
+        detail = exc.detail
+        msg = detail if isinstance(detail, str) else str(detail)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": detail, "code": exc.status_code, "msg": msg, "traceId": rid},
+            headers={"X-Request-Id": rid, "X-Contract-Version": "3.0"},
+        )
+
+    def _require_local_key(x_edge_local_key: Optional[str]) -> None:
+        if cfg_mgr.config.local_api_key and x_edge_local_key != cfg_mgr.config.local_api_key:
+            raise HTTPException(status_code=401, detail="Invalid X-Edge-Local-Key")
+
     @app.get("/", response_class=HTMLResponse)
     async def debug_ui() -> str:
         return DEBUG_HTML
@@ -269,12 +321,81 @@ def create_edge_app(config_path: Optional[Path] = None, start_loops: bool = True
     async def api_health() -> Dict[str, Any]:
         return pipeline.health_snapshot()
 
+    @app.get("/api/ready")
+    async def api_ready() -> Dict[str, Any]:
+        snap = pipeline.health_snapshot()
+        return {
+            "status": "READY" if snap["runtime"]["loaded"] else "DEGRADED",
+            "node_code": snap["node_code"],
+            "model_loaded": snap["runtime"]["loaded"],
+            "outbox_fault_status": snap["outbox_fault_status"],
+        }
+
+    @app.get("/api/metrics", response_class=PlainTextResponse)
+    async def api_metrics() -> str:
+        snap = pipeline.health_snapshot()
+        q = pipeline.queue.stats()
+        m = snap["metrics"]
+        streams = snap.get("camera_streams", [])
+        fault_streams = sum(1 for s in streams if s.get("state") in ("FAULTED", "RECONNECTING"))
+        reconnects = sum(int(s.get("reconnect_count", 0)) for s in streams)
+        dropped = sum(int(s.get("frames_dropped_backpressure", 0)) for s in streams)
+        free_bytes = int(shutil.disk_usage(Path(q["db_path"]).parent).free)
+        lines = [
+            "# HELP glihub_edge_center_online Whether edge node considers center backend reachable (1/0)",
+            "# TYPE glihub_edge_center_online gauge",
+            f"glihub_edge_center_online {1 if snap['center_online'] else 0}",
+            "# HELP glihub_edge_outbox_pending Pending and retrying critical alerts in SQLite WAL",
+            "# TYPE glihub_edge_outbox_pending gauge",
+            f"glihub_edge_outbox_pending {q['pending']}",
+            "# HELP glihub_edge_outbox_dead_letter Permanently failed/dead-lettered alerts in outbox",
+            "# TYPE glihub_edge_outbox_dead_letter gauge",
+            f"glihub_edge_outbox_dead_letter {q['dead_letter']}",
+            "# HELP glihub_edge_outbox_oldest_unacked_age_seconds Age in seconds of oldest unacknowledged alert",
+            "# TYPE glihub_edge_outbox_oldest_unacked_age_seconds gauge",
+            f"glihub_edge_outbox_oldest_unacked_age_seconds {q['oldest_unacked_age_seconds']}",
+            "# HELP glihub_edge_infer_latency_ms Average edge inference latency in ms",
+            "# TYPE glihub_edge_infer_latency_ms gauge",
+            f"glihub_edge_infer_latency_ms {m['avg_latency_ms']}",
+            "# HELP glihub_edge_infer_fps Average edge inference FPS",
+            "# TYPE glihub_edge_infer_fps gauge",
+            f"glihub_edge_infer_fps {m['avg_infer_fps']}",
+            "# HELP glihub_edge_process_rss_mb Edge process RSS memory in MB",
+            "# TYPE glihub_edge_process_rss_mb gauge",
+            f"glihub_edge_process_rss_mb {m['rss_memory_mb']}",
+            "# HELP glihub_edge_cpu_percent Edge CPU utilization percent",
+            "# TYPE glihub_edge_cpu_percent gauge",
+            f"glihub_edge_cpu_percent {m['cpu_percent']}",
+            "# HELP glihub_edge_disk_free_bytes Free disk bytes on edge storage",
+            "# TYPE glihub_edge_disk_free_bytes gauge",
+            f"glihub_edge_disk_free_bytes {free_bytes}",
+            "# HELP glihub_edge_streams_faulty Number of RTSP streams currently reconnecting or faulted",
+            "# TYPE glihub_edge_streams_faulty gauge",
+            f"glihub_edge_streams_faulty {fault_streams}",
+            "# HELP glihub_edge_stream_reconnects_total Total RTSP worker reconnect attempts",
+            "# TYPE glihub_edge_stream_reconnects_total counter",
+            f"glihub_edge_stream_reconnects_total {reconnects}",
+            "# HELP glihub_edge_stream_frames_dropped_total Total RTSP frames dropped under backpressure",
+            "# TYPE glihub_edge_stream_frames_dropped_total counter",
+            f"glihub_edge_stream_frames_dropped_total {dropped}",
+            "# HELP glihub_edge_ota_failures_total Total OTA reload failures",
+            "# TYPE glihub_edge_ota_failures_total counter",
+            f"glihub_edge_ota_failures_total {pipeline.ota.failure_count}",
+            "# HELP glihub_edge_ota_rollbacks_total Total OTA rollbacks executed",
+            "# TYPE glihub_edge_ota_rollbacks_total counter",
+            f"glihub_edge_ota_rollbacks_total {pipeline.ota.rollback_count}",
+        ]
+        return "\n".join(lines) + "\n"
+
     @app.get("/api/config")
     async def api_config() -> Dict[str, Any]:
         return cfg_mgr.config.to_dict()
 
     @app.post("/api/config/roi")
-    async def api_update_roi(req: RoiUpdateRequest) -> Dict[str, Any]:
+    async def api_update_roi(
+        req: RoiUpdateRequest, x_edge_local_key: Optional[str] = Header(default=None)
+    ) -> Dict[str, Any]:
+        _require_local_key(x_edge_local_key)
         ch = cfg_mgr.update_channel_roi(
             channel_code=req.channel_code,
             roi_polygon=req.roi_polygon,
@@ -302,7 +423,9 @@ def create_edge_app(config_path: Optional[Path] = None, start_loops: bool = True
     ) -> Dict[str, Any]:
         img_bgr: Optional[np.ndarray] = None
         if file is not None:
-            raw = await file.read()
+            raw = await file.read(20 * 1024 * 1024 + 1)
+            if len(raw) > 20 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Uploaded image exceeds 20 MB limit")
             arr = np.frombuffer(raw, dtype=np.uint8)
             img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         elif sample_name:
@@ -330,16 +453,46 @@ def create_edge_app(config_path: Optional[Path] = None, start_loops: bool = True
     async def api_queue() -> Dict[str, Any]:
         return pipeline.queue.stats()
 
+    @app.get("/api/queue/dead-letter")
+    async def api_queue_dead_letter() -> Dict[str, Any]:
+        return {"items": pipeline.queue.list_dead_letters()}
+
+    @app.post("/api/queue/replay")
+    async def api_queue_replay(
+        req: Optional[ReplayRequest] = None,
+        x_edge_local_key: Optional[str] = Header(default=None),
+    ) -> Dict[str, Any]:
+        _require_local_key(x_edge_local_key)
+        count = pipeline.queue.replay_dead_letters(req.event_ids if req else None)
+        return {"requeued": count}
+
     @app.post("/api/queue/flush")
     async def api_queue_flush() -> Dict[str, Any]:
         return await pipeline.flush_outbox_once(force=True)
 
     @app.post("/api/ota/apply")
-    async def api_ota_apply(req: OtaRequest) -> Dict[str, Any]:
-        return await pipeline.ota.apply_ota(
-            download_url=req.download_url,
-            target_filename=req.target_filename,
-            expected_sha256=req.expected_sha256,
-        )
+    async def api_ota_apply(
+        req: OtaRequest, x_edge_local_key: Optional[str] = Header(default=None)
+    ) -> Dict[str, Any]:
+        _require_local_key(x_edge_local_key)
+        try:
+            return await pipeline.ota.apply_ota(
+                download_url=req.download_url,
+                target_filename=req.target_filename,
+                manifest=req.manifest,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/ota/rollback")
+    async def api_ota_rollback(
+        target_filename: Optional[str] = None,
+        x_edge_local_key: Optional[str] = Header(default=None),
+    ) -> Dict[str, Any]:
+        _require_local_key(x_edge_local_key)
+        try:
+            return pipeline.ota.rollback_last_good(target_filename)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     return app

@@ -1,7 +1,6 @@
 package com.glihub.system.service.impl;
 
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.glihub.system.domain.SysNotice;
 import com.glihub.system.mapper.SysNoticeMapper;
@@ -15,8 +14,12 @@ import com.glihub.system.service.ISysNoticeService;
 @Service
 public class SysNoticeServiceImpl implements ISysNoticeService
 {
-    @Autowired
-    private SysNoticeMapper noticeMapper;
+    private final SysNoticeMapper noticeMapper;
+
+    public SysNoticeServiceImpl(SysNoticeMapper noticeMapper)
+    {
+        this.noticeMapper = noticeMapper;
+    }
 
     /**
      * 查询公告信息

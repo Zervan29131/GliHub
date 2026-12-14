@@ -25,6 +25,18 @@ public class EhsEvalRecord extends BaseEntity
     private String aiParamAdviceJson;
     private String aiReportMarkdown;
     private String evaluator;
+    private String tenantId;
+    private String algorithmVersion;
+    private String formulaVersion;
+    private String coefficientVersion;
+    private String standardReference;
+    private String calculationStepsJson;
+    private Long operatorId;
+    private Long reviewerId;
+    private Boolean humanConfirmed;
+    private String humanReviewStatus;
+    private String aiContentSource;
+    private Boolean safetyDisclaimerAck;
 
     public Long getEvalId() { return evalId; }
     public void setEvalId(Long evalId) { this.evalId = evalId; }
@@ -73,4 +85,40 @@ public class EhsEvalRecord extends BaseEntity
 
     public String getEvaluator() { return evaluator; }
     public void setEvaluator(String evaluator) { this.evaluator = evaluator; }
+
+    public Boolean getHumanConfirmed() { return humanConfirmed; }
+    public void setHumanConfirmed(Boolean humanConfirmed) { this.humanConfirmed = humanConfirmed; }
+
+    public String getHumanReviewStatus() { return humanReviewStatus; }
+    public void setHumanReviewStatus(String humanReviewStatus) { this.humanReviewStatus = humanReviewStatus; }
+
+    public String getAiContentSource() { return aiContentSource; }
+    public void setAiContentSource(String aiContentSource) { this.aiContentSource = aiContentSource; }
+
+    public Boolean getSafetyDisclaimerAck() { return safetyDisclaimerAck; }
+    public void setSafetyDisclaimerAck(Boolean safetyDisclaimerAck) { this.safetyDisclaimerAck = safetyDisclaimerAck; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
+
+    public String getAlgorithmVersion() { return algorithmVersion; }
+    public void setAlgorithmVersion(String algorithmVersion) { this.algorithmVersion = algorithmVersion; }
+
+    public String getFormulaVersion() { return formulaVersion; }
+    public void setFormulaVersion(String formulaVersion) { this.formulaVersion = formulaVersion; }
+
+    public String getCoefficientVersion() { return coefficientVersion; }
+    public void setCoefficientVersion(String coefficientVersion) { this.coefficientVersion = coefficientVersion; }
+
+    public String getStandardReference() { return standardReference; }
+    public void setStandardReference(String standardReference) { this.standardReference = standardReference; }
+
+    public String getCalculationStepsJson() { return calculationStepsJson; }
+    public void setCalculationStepsJson(String calculationStepsJson) { this.calculationStepsJson = calculationStepsJson; }
+
+    public Long getOperatorId() { return operatorId; }
+    public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }
+
+    public Long getReviewerId() { return reviewerId; }
+    public void setReviewerId(Long reviewerId) { this.reviewerId = reviewerId; }
 }

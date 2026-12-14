@@ -2,7 +2,6 @@ package com.glihub.web.controller.system;
 
 import java.util.List;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,20 +39,25 @@ import com.glihub.system.service.ISysUserService;
 @RequestMapping("/system/role")
 public class SysRoleController extends BaseController
 {
-    @Autowired
-    private ISysRoleService roleService;
+    private final ISysRoleService roleService;
+    private final TokenService tokenService;
+    private final SysPermissionService permissionService;
+    private final ISysUserService userService;
+    private final ISysDeptService deptService;
 
-    @Autowired
-    private TokenService tokenService;
-
-    @Autowired
-    private SysPermissionService permissionService;
-
-    @Autowired
-    private ISysUserService userService;
-
-    @Autowired
-    private ISysDeptService deptService;
+    public SysRoleController(
+            ISysRoleService roleService,
+            TokenService tokenService,
+            SysPermissionService permissionService,
+            ISysUserService userService,
+            ISysDeptService deptService)
+    {
+        this.roleService = roleService;
+        this.tokenService = tokenService;
+        this.permissionService = permissionService;
+        this.userService = userService;
+        this.deptService = deptService;
+    }
 
     @PreAuthorize("@ss.hasPermi('system:role:list')")
     @GetMapping("/list")

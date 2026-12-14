@@ -1,7 +1,6 @@
 package com.glihub.framework.web.service;
 
 import java.util.concurrent.TimeUnit;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
@@ -21,14 +20,19 @@ import com.glihub.framework.security.context.AuthenticationContextHolder;
 @Component
 public class SysPasswordService
 {
-    @Autowired
-    private RedisCache redisCache;
+    private final RedisCache redisCache;
+    private final int maxRetryCount;
+    private final int lockTime;
 
-    @Value(value = "${user.password.maxRetryCount}")
-    private int maxRetryCount;
-
-    @Value(value = "${user.password.lockTime}")
-    private int lockTime;
+    public SysPasswordService(
+            RedisCache redisCache,
+            @Value("${user.password.maxRetryCount:5}") int maxRetryCount,
+            @Value("${user.password.lockTime:10}") int lockTime)
+    {
+        this.redisCache = redisCache;
+        this.maxRetryCount = maxRetryCount;
+        this.lockTime = lockTime;
+    }
 
     /**
      * 登录账户密码错误次数缓存键名
@@ -47,7 +51,7 @@ public class SysPasswordService
         String username = usernamePasswordAuthenticationToken.getName();
         String password = usernamePasswordAuthenticationToken.getCredentials().toString();
 
-        Integer retryCount = redisCache.getCacheObject(getCacheKey(username));
+        Integer retryCount = redisCache.getCacheObject(getCacheKey(username), Integer.class);
 
         if (retryCount == null)
         {

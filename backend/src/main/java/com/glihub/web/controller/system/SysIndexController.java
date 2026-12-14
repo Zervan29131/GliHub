@@ -1,6 +1,5 @@
 package com.glihub.web.controller.system;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.glihub.common.config.GliHubConfig;
@@ -14,8 +13,12 @@ import com.glihub.common.utils.StringUtils;
 @RestController
 public class SysIndexController
 {
-    @Autowired
-    private GliHubConfig gliHubConfig;
+    private final GliHubConfig gliHubConfig;
+
+    public SysIndexController(GliHubConfig gliHubConfig)
+    {
+        this.gliHubConfig = gliHubConfig;
+    }
 
     @RequestMapping("/")
     public String index()

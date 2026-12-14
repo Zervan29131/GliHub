@@ -26,15 +26,17 @@ public class MimeTypeUtils
 
     public static final String[] VIDEO_EXTENSION = { "mp4", "avi", "rmvb" };
 
+    public static final String[] EXCEL_EXTENSION = { "xls", "xlsx" };
+
     public static final String[] DEFAULT_ALLOWED_EXTENSION = {
             // 图片
             "bmp", "gif", "jpg", "jpeg", "png",
-            // word excel powerpoint
-            "doc", "docx", "xls", "xlsx", "ppt", "pptx", "html", "htm", "txt",
-            // 压缩文件
-            "rar", "zip", "gz", "bz2",
+            // word excel powerpoint & 文本
+            "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "txt",
+            // 压缩归档
+            "zip",
             // 视频格式
-            "mp4", "avi", "rmvb",
+            "mp4",
             // pdf
             "pdf" };
 

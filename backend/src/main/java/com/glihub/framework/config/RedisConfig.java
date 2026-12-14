@@ -16,7 +16,7 @@ public class RedisConfig
         RedisTemplate<Object, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
-        FastJson2JsonRedisSerializer<Object> serializer = new FastJson2JsonRedisSerializer<>(Object.class);
+        JacksonJsonRedisSerializer<Object> serializer = new JacksonJsonRedisSerializer<>(Object.class);
         StringRedisSerializer keySerializer = new StringRedisSerializer();
 
         template.setKeySerializer(keySerializer);

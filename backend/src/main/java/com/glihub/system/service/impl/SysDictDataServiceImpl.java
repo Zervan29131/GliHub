@@ -1,7 +1,6 @@
 package com.glihub.system.service.impl;
 
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.glihub.common.core.domain.entity.SysDictData;
 import com.glihub.common.utils.DictUtils;
@@ -16,8 +15,12 @@ import com.glihub.system.service.ISysDictDataService;
 @Service
 public class SysDictDataServiceImpl implements ISysDictDataService
 {
-    @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private final SysDictDataMapper dictDataMapper;
+
+    public SysDictDataServiceImpl(SysDictDataMapper dictDataMapper)
+    {
+        this.dictDataMapper = dictDataMapper;
+    }
 
     /**
      * 根据条件分页查询字典数据

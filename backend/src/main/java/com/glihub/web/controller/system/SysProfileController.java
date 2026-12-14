@@ -1,6 +1,5 @@
 package com.glihub.web.controller.system;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -32,11 +31,14 @@ import com.glihub.system.service.ISysUserService;
 @RequestMapping("/system/user/profile")
 public class SysProfileController extends BaseController
 {
-    @Autowired
-    private ISysUserService userService;
+    private final ISysUserService userService;
+    private final TokenService tokenService;
 
-    @Autowired
-    private TokenService tokenService;
+    public SysProfileController(ISysUserService userService, TokenService tokenService)
+    {
+        this.userService = userService;
+        this.tokenService = tokenService;
+    }
 
     /**
      * 个人信息

@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
+import com.glihub.common.utils.json.JsonUtils;
 
 /**
  * spring redis 工具类
@@ -22,8 +24,24 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedisCache
 {
-    @Autowired
-    public RedisTemplate redisTemplate;
+    private static final Logger log = LoggerFactory.getLogger(RedisCache.class);
+
+    private final RedisTemplate redisTemplate;
+
+    public RedisCache(RedisTemplate redisTemplate)
+    {
+        this.redisTemplate = redisTemplate;
+    }
+
+    public RedisTemplate getRedisTemplate()
+    {
+        return redisTemplate;
+    }
+
+    public Boolean setCacheObjectIfAbsent(final String key, final Object value, final long timeout, final TimeUnit timeUnit)
+    {
+        return redisTemplate.opsForValue().setIfAbsent(key, value, timeout, timeUnit);
+    }
 
     /**
      * 缓存基本的对象，Integer、String、实体类等
@@ -110,7 +128,17 @@ public class RedisCache
 
     public <T> T getCacheObject(final String key, final Class<T> targetType)
     {
-        Object raw = redisTemplate.opsForValue().get(key);
+        Object raw;
+        try
+        {
+            raw = redisTemplate.opsForValue().get(key);
+        }
+        catch (Exception ex)
+        {
+            log.warn("Controlled cache invalidation for unreadable key [{}]: {}", key, ex.getMessage());
+            redisTemplate.delete(key);
+            return null;
+        }
         if (raw == null)
         {
             return null;
@@ -119,7 +147,46 @@ public class RedisCache
         {
             return targetType.cast(raw);
         }
-        return com.alibaba.fastjson2.JSON.parseObject(com.alibaba.fastjson2.JSON.toJSONString(raw), targetType);
+        try
+        {
+            return JsonUtils.convertValue(raw, targetType);
+        }
+        catch (Exception ex)
+        {
+            log.warn("Controlled cache invalidation for schema-incompatible key [{}] ({}): {}",
+                    key, targetType.getSimpleName(), ex.getMessage());
+            redisTemplate.delete(key);
+            return null;
+        }
+    }
+
+    public <T> List<T> getCacheList(final String key, final Class<T> elementType)
+    {
+        Object raw;
+        try
+        {
+            raw = redisTemplate.opsForValue().get(key);
+        }
+        catch (Exception ex)
+        {
+            log.warn("Controlled cache invalidation for unreadable list key [{}]: {}", key, ex.getMessage());
+            redisTemplate.delete(key);
+            return null;
+        }
+        if (raw == null)
+        {
+            return null;
+        }
+        try
+        {
+            return JsonUtils.convertList(raw, elementType);
+        }
+        catch (Exception ex)
+        {
+            log.warn("Controlled cache invalidation for incompatible list key [{}]: {}", key, ex.getMessage());
+            redisTemplate.delete(key);
+            return null;
+        }
     }
 
     /**

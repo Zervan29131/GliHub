@@ -25,7 +25,7 @@
             <div><span class="lbl">推理精度</span><b>{{ (node.precision_mode || 'int8').toUpperCase() }}</b></div>
             <div><span class="lbl">实时帧率</span><b class="text-primary">{{ node.current_fps || 0 }} FPS</b></div>
             <div><span class="lbl">常驻内存</span><b>{{ node.mem_mb || 0 }} MB</b></div>
-            <div><span class="lbl">断网待传</span><b :class="node.offline_queue_size > 0 ? 'text-warning' : 'text-success'">{{ node.offline_queue_size || 0 }} 条</b></div>
+            <div><span class="lbl">断网待传</span><b :class="(node.offline_queue_size || 0) > 0 ? 'text-warning' : 'text-success'">{{ node.offline_queue_size || 0 }} 条</b></div>
           </div>
           <div class="edge-foot">
             <span>当前模型：<code>{{ node.active_model_code }}</code> (v{{ node.config_version }})</span>
@@ -108,13 +108,13 @@
                 <el-option
                   v-for="m in otaModels"
                   :key="m.fileName"
-                  :label="`${m.fileName} (${m.precision.toUpperCase()} · ${m.sizeMb} MB)`"
+                  :label="`${m.fileName} (${(m.precision || 'int8').toUpperCase()} · ${m.sizeMb ?? '--'} MB)`"
                   :value="m.fileName"
                 />
               </el-select>
             </el-form-item>
             <div v-if="selectedOtaModel" class="sha-box">
-              <div>精度格式：<el-tag size="small">{{ selectedOtaModel.precision.toUpperCase() }}</el-tag> · 体积：<b>{{ selectedOtaModel.sizeMb }} MB</b></div>
+              <div>精度格式：<el-tag size="small">{{ (selectedOtaModel.precision || 'int8').toUpperCase() }}</el-tag> · 体积：<b>{{ selectedOtaModel.sizeMb ?? '--' }} MB</b></div>
               <div class="sha-line">SHA256：<code>{{ selectedOtaModel.sha256 }}</code></div>
             </div>
             <el-button type="primary" style="width: 100%; margin-top: 10px" :loading="pushingOta" @click="handlePushOta">
@@ -143,7 +143,7 @@
   </div>
 </template>
 
-<script setup name="EhsEdgeCenter">
+<script setup lang="ts" name="EhsEdgeCenter">
 import { ElMessage } from 'element-plus'
 import {
   listBuiltInSamples,
@@ -153,18 +153,24 @@ import {
   resolveBackendAssetUrl,
   updateEdgeChannelRoi
 } from '@/api/ehs'
+import type { EdgeChannelItem, EdgeNodeItem, EdgeOtaHistoryItem, EdgeOtaModelItem, SampleImageItem } from '@/types/ehs'
 
-const nodes = ref([])
-const selectedNode = ref(null)
-const otaModels = ref([])
-const samples = ref([])
+const nodes = ref<EdgeNodeItem[]>([])
+const selectedNode = ref<EdgeNodeItem | null>(null)
+const otaModels = ref<EdgeOtaModelItem[]>([])
+const samples = ref<SampleImageItem[]>([])
 const bgSampleUrl = ref('')
 const savingRoi = ref(false)
 const pushingOta = ref(false)
-const roiCanvasRef = ref(null)
-let bgImageObj = null
+const roiCanvasRef = ref<HTMLCanvasElement | null>(null)
+let bgImageObj: HTMLImageElement | null = null
 
-const roiForm = reactive({
+const roiForm = reactive<{
+  channelCode: string
+  taskType: string
+  confThreshold: number
+  roiPolygon: number[][]
+}>({
   channelCode: 'cam-tank-01',
   taskType: 'detect',
   confThreshold: 0.35,
@@ -180,31 +186,37 @@ const otaForm = reactive({
   targetModelFile: 'yolo26n.int8.onnx'
 })
 
-const currentChannels = computed(() => selectedNode.value?.channels || [])
-const currentOtaHistory = computed(() => selectedNode.value?.otaHistory || [])
-const selectedOtaModel = computed(() => otaModels.value.find(m => m.fileName === otaForm.targetModelFile))
+const currentChannels = computed<EdgeChannelItem[]>(() => selectedNode.value?.channels || [])
+const currentOtaHistory = computed<EdgeOtaHistoryItem[]>(() => selectedNode.value?.otaHistory || [])
+const selectedOtaModel = computed(() => otaModels.value.find((m) => m.fileName === otaForm.targetModelFile))
 
-function selectNode(node) {
+function selectNode(node: EdgeNodeItem) {
   selectedNode.value = node
   if (node.channels && node.channels.length) {
     const ch = node.channels[0]
     roiForm.channelCode = ch.channel_code
     roiForm.taskType = ch.task_type || 'detect'
     roiForm.confThreshold = Number(ch.conf_threshold || 0.35)
-    roiForm.roiPolygon = Array.isArray(ch.roiPolygon) && ch.roiPolygon.length >= 3
-      ? ch.roiPolygon.map(p => [Number(p[0]), Number(p[1])])
-      : [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]]
+    roiForm.roiPolygon =
+      Array.isArray(ch.roiPolygon) && ch.roiPolygon.length >= 3
+        ? ch.roiPolygon.map((p) => [Number(p[0]), Number(p[1])])
+        : [
+            [0.05, 0.05],
+            [0.95, 0.05],
+            [0.95, 0.95],
+            [0.05, 0.95]
+          ]
     drawCanvas()
   }
 }
 
-function onChannelChange(code) {
-  const ch = currentChannels.value.find(c => c.channel_code === code)
+function onChannelChange(code: string) {
+  const ch = currentChannels.value.find((c) => c.channel_code === code)
   if (ch) {
     roiForm.taskType = ch.task_type || 'detect'
     roiForm.confThreshold = Number(ch.conf_threshold || 0.35)
     if (Array.isArray(ch.roiPolygon) && ch.roiPolygon.length >= 3) {
-      roiForm.roiPolygon = ch.roiPolygon.map(p => [Number(p[0]), Number(p[1])])
+      roiForm.roiPolygon = ch.roiPolygon.map((p) => [Number(p[0]), Number(p[1])])
     }
     drawCanvas()
   }
@@ -225,6 +237,7 @@ function drawCanvas() {
   const canvas = roiCanvasRef.value
   if (!canvas) return
   const ctx = canvas.getContext('2d')
+  if (!ctx) return
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   if (bgImageObj) {
     ctx.drawImage(bgImageObj, 0, 0, canvas.width, canvas.height)
@@ -267,8 +280,9 @@ function drawCanvas() {
   }
 }
 
-function onCanvasClick(e) {
+function onCanvasClick(e: MouseEvent) {
   const canvas = roiCanvasRef.value
+  if (!canvas) return
   const rect = canvas.getBoundingClientRect()
   const nx = Number(((e.clientX - rect.left) / rect.width).toFixed(3))
   const ny = Number(((e.clientY - rect.top) / rect.height).toFixed(3))
@@ -282,7 +296,12 @@ function clearVertices() {
 }
 
 function resetFullFrameRoi() {
-  roiForm.roiPolygon = [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]]
+  roiForm.roiPolygon = [
+    [0.05, 0.05],
+    [0.95, 0.05],
+    [0.95, 0.95],
+    [0.05, 0.95]
+  ]
   drawCanvas()
 }
 
@@ -299,7 +318,7 @@ function handleSaveRoi() {
     confThreshold: roiForm.confThreshold,
     roiPolygon: roiForm.roiPolygon
   })
-    .then(res => {
+    .then((res) => {
       ElMessage.success(`电子围栏已保存，配置版本升至 v${res.data?.configVersion || ''}`)
       fetchAll()
     })
@@ -314,7 +333,7 @@ function handlePushOta() {
     nodeCode: selectedNode.value?.node_code || 'edge-chem-zone-01',
     targetModelFile: otaForm.targetModelFile
   })
-    .then(res => {
+    .then((res) => {
       ElMessage.success(`OTA 任务 #${res.data?.otaId} 已入队，边缘节点将在下次心跳校验 SHA256 并原子热重载`)
       fetchAll()
     })
@@ -329,7 +348,8 @@ function fetchAll() {
     if (nodes.value.length && !selectedNode.value) {
       selectNode(nodes.value[0])
     } else if (selectedNode.value) {
-      const updated = nodes.value.find(x => x.node_code === selectedNode.value.node_code)
+      const currCode = selectedNode.value.node_code
+      const updated = nodes.value.find((x) => x.node_code === currCode)
       if (updated) selectedNode.value = updated
     }
     otaModels.value = mRes.data || []

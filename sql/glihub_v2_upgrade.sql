@@ -1,4 +1,8 @@
 -- ============================================================================
+-- [历史归档/已过时 — HISTORICAL ARCHIVE]
+-- 本手工脚本仅保留作为 v2.0 历史参考；运行时权威 Schema 唯一来源为：
+-- `backend/src/main/resources/db/migration/V1__*.sql` ~ `V5__*.sql` (Flyway)
+-- ============================================================================
 -- GliHub 2.0 (AI-EHS 智能安全风控平台) - PostgreSQL 增量升级脚本
 -- 基线依赖: 需先执行 sql/glihub.sql (GliHub 1.0 基础表)
 -- 适用版本: PostgreSQL 14+ / 16+ (推荐搭配 pgvector 扩展，兼容无 pgvector 降级运行)

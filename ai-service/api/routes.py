@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import base64
+import os
 from pathlib import Path
+import shutil
 from typing import Any, Dict, List, Optional
 import uuid
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from adapters.registry import registry
@@ -15,10 +17,32 @@ from agents.eval_agent import generate_eval_report, recommend_eval_params
 from config import settings
 from core.plugin_registry import plugin_registry
 from core.precision import precision_manager
+from core.unified_runtime import unified_runtime
 from rag.retriever import rag_engine
 from vlm.reviewer import vlm_reviewer
 
 router = APIRouter(prefix="/api/v1")
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+
+
+async def _read_bounded_upload(file: UploadFile, max_bytes: int = MAX_UPLOAD_BYTES) -> bytes:
+    chunks: List[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(256 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB)",
+            )
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    return data
 
 
 class RegisterModelRequest(BaseModel):
@@ -78,18 +102,31 @@ class RagIngestRequest(BaseModel):
     raw_text: Optional[str] = None
     applicable_places: str = "production,storage,auxiliary"
     notice_id: Optional[int] = None
+    tenant_id: str = "SHARED_REGULATION"
+    source_authority: Optional[str] = None
+    applicable_region: str = "CN"
+    applicable_industry: str = "petrochemical,hazmat,manufacturing"
+    effective_date: Optional[str] = None
+    repeal_date: Optional[str] = None
+    doc_version: str = "v1"
+    validity_status: str = "EFFECTIVE"
 
 
 class RagSearchRequest(BaseModel):
     query: str
     place_type: Optional[str] = None
     top_k: int = 4
+    tenant_id: Optional[str] = None
+    region: Optional[str] = None
+    industry: Optional[str] = None
+    include_repealed: bool = False
 
 
 class RagChatRequest(BaseModel):
     messages: List[Dict[str, str]] = Field(default_factory=list)
     place_type: Optional[str] = None
     context_summary: Optional[str] = None
+    tenant_id: Optional[str] = None
 
 
 class EvalAssistRequest(BaseModel):
@@ -147,10 +184,11 @@ async def health_check():
     return {
         "status": "ok",
         "service": "glihub-ai-service",
-        "version": "3.0.0",
+        "version": "3.0.1-dev",
         "deploy_profile": hw["deploy_profile"],
         "optimal_device": registry.device,
         "hardware": hw,
+        "runtime": unified_runtime.status_snapshot(),
         "yolov5_repo_dir": settings.yolov5_repo_dir,
         "yolov5_repo_exists": Path(settings.yolov5_repo_dir).exists(),
         "pgvector_enabled": rag_engine.has_pgvector(),
@@ -162,6 +200,63 @@ async def health_check():
         "plugins": plugins,
         "models": registry.list_models(),
     }
+
+
+@router.get("/ready")
+async def readiness_check():
+    snap = unified_runtime.status_snapshot()
+    return {
+        "status": "READY",
+        "service": "glihub-ai-service",
+        "loaded_models": snap["loaded_model_count"],
+        "max_model_memory_mb": snap["max_model_memory_mb"],
+    }
+
+
+@router.get("/metrics", response_class=PlainTextResponse)
+async def prometheus_metrics():
+    import psutil  # type: ignore
+
+    snap = unified_runtime.status_snapshot()
+    proc = psutil.Process(os.getpid())
+    rss_bytes = int(proc.memory_info().rss)
+    cpu_pct = float(psutil.cpu_percent(interval=None))
+    free_bytes = int(shutil.disk_usage(Path(settings.output_dir)).free)
+    plugins = plugin_registry.list_plugins()
+    active_plugins = sum(1 for p in plugins if p["active"])
+    lines = [
+        "# HELP glihub_ai_loaded_models Number of active ONNX Runtime sessions in pool",
+        "# TYPE glihub_ai_loaded_models gauge",
+        f"glihub_ai_loaded_models {snap['loaded_model_count']}",
+        "# HELP glihub_ai_pool_memory_mb Estimated ONNX session memory footprint in MB",
+        "# TYPE glihub_ai_pool_memory_mb gauge",
+        f"glihub_ai_pool_memory_mb {snap['estimated_pool_memory_mb']}",
+        "# HELP glihub_ai_inferences_total Total AI vision inferences executed",
+        "# TYPE glihub_ai_inferences_total counter",
+        f"glihub_ai_inferences_total {snap['total_inferences']}",
+        "# HELP glihub_ai_inference_failures_total Total failed AI inferences",
+        "# TYPE glihub_ai_inference_failures_total counter",
+        f"glihub_ai_inference_failures_total {snap['total_failures']}",
+        "# HELP glihub_ai_latency_p50_ms P50 AI vision inference latency in milliseconds",
+        "# TYPE glihub_ai_latency_p50_ms gauge",
+        f"glihub_ai_latency_p50_ms {snap['latency_p50_ms']}",
+        "# HELP glihub_ai_latency_p95_ms P95 AI vision inference latency in milliseconds",
+        "# TYPE glihub_ai_latency_p95_ms gauge",
+        f"glihub_ai_latency_p95_ms {snap['latency_p95_ms']}",
+        "# HELP glihub_ai_plugins_active Number of active AI plugins",
+        "# TYPE glihub_ai_plugins_active gauge",
+        f"glihub_ai_plugins_active {active_plugins}",
+        "# HELP glihub_ai_process_rss_bytes AI service process resident memory bytes",
+        "# TYPE glihub_ai_process_rss_bytes gauge",
+        f"glihub_ai_process_rss_bytes {rss_bytes}",
+        "# HELP glihub_ai_cpu_percent AI service host CPU percent",
+        "# TYPE glihub_ai_cpu_percent gauge",
+        f"glihub_ai_cpu_percent {cpu_pct}",
+        "# HELP glihub_ai_disk_free_bytes Free disk bytes on output/data volume",
+        "# TYPE glihub_ai_disk_free_bytes gauge",
+        f"glihub_ai_disk_free_bytes {free_bytes}",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 # ==================== GliHub 3.0 Plugin & Precision Management APIs ====================
@@ -201,12 +296,17 @@ async def toggle_ai_plugin(plugin_id: str, req: PluginToggleRequest):
         return {"status": "updated", "plugin": st}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
 
 
 @router.get("/precision/profile")
 async def get_precision_profile():
+    from core.unified_runtime import unified_runtime
+
     return {
         "hardware": precision_manager.detect_hardware(),
+        "runtime": unified_runtime.status_snapshot(),
         "quantized_models": precision_manager.list_quantized_models(),
     }
 
@@ -246,7 +346,10 @@ async def _run_full_vision_pipeline(
     area_name: str,
     hazard_context: Optional[str],
 ) -> Dict[str, Any]:
-    stage1 = registry.predict(
+    from core.unified_runtime import unified_runtime
+
+    stage1 = await unified_runtime.run_in_executor(
+        registry.predict,
         image_path=img_file,
         model_code=model_code,
         conf_thres=conf_thres,
@@ -338,9 +441,11 @@ async def analyze_vision_upload(
 ):
     tmp_dir = Path(settings.output_dir) / "uploads"
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    suffix = Path(file.filename or "frame.jpg").suffix or ".jpg"
+    suffix = Path(file.filename or "frame.jpg").suffix.lower()
+    if suffix not in (".jpg", ".jpeg", ".png", ".bmp", ".webp"):
+        raise HTTPException(status_code=400, detail="Unsupported image extension")
     save_file = tmp_dir / f"up_{uuid.uuid4().hex[:10]}{suffix}"
-    save_file.write_bytes(await file.read())
+    save_file.write_bytes(await _read_bounded_upload(file))
 
     res = await _run_full_vision_pipeline(
         img_file=save_file,
@@ -359,8 +464,11 @@ async def analyze_vision_upload(
 
 @router.post("/vision/recheck")
 async def recheck_rectification(req: VisionRecheckRequest):
+    from core.unified_runtime import unified_runtime
+
     img_file = _materialize_image(req.after_image_path, req.after_image_base64)
-    stage1 = registry.predict(
+    stage1 = await unified_runtime.run_in_executor(
+        registry.predict,
         image_path=img_file,
         model_code=req.model_code,
         conf_thres=0.35,
@@ -399,9 +507,11 @@ async def ocr_parse_document(
     if file is not None:
         doc_dir = Path(settings.data_dir) / "uploads" / "docs"
         doc_dir.mkdir(parents=True, exist_ok=True)
-        suffix = Path(file.filename or "doc.pdf").suffix or ".pdf"
+        suffix = Path(file.filename or "doc.pdf").suffix.lower()
+        if suffix not in (".pdf", ".txt", ".md", ".docx", ".doc", ".png", ".jpg", ".jpeg"):
+            raise HTTPException(status_code=400, detail="Unsupported OCR document extension")
         target_path = doc_dir / f"ocr_{uuid.uuid4().hex[:10]}{suffix}"
-        target_path.write_bytes(await file.read())
+        target_path.write_bytes(await _read_bounded_upload(file))
     elif file_path:
         target_path = settings.resolve_path(file_path)
 
@@ -449,12 +559,28 @@ async def rag_ingest(req: RagIngestRequest):
         raw_text=req.raw_text,
         applicable_places=req.applicable_places,
         notice_id=req.notice_id,
+        tenant_id=req.tenant_id,
+        source_authority=req.source_authority,
+        applicable_region=req.applicable_region,
+        applicable_industry=req.applicable_industry,
+        effective_date=req.effective_date,
+        repeal_date=req.repeal_date,
+        doc_version=req.doc_version,
+        validity_status=req.validity_status,
     )
 
 
 @router.post("/rag/search")
 async def rag_search(req: RagSearchRequest):
-    items = await rag_engine.search(req.query, place_type=req.place_type, top_k=req.top_k)
+    items = await rag_engine.search(
+        req.query,
+        place_type=req.place_type,
+        top_k=req.top_k,
+        tenant_id=req.tenant_id,
+        region=req.region,
+        industry=req.industry,
+        include_repealed=req.include_repealed,
+    )
     return {"items": items}
 
 
@@ -467,6 +593,7 @@ async def rag_chat_stream(req: RagChatRequest):
             place_type=req.place_type,
             context_summary=req.context_summary,
             llm_plugin_enabled=llm_active,
+            tenant_id=req.tenant_id,
         ),
         media_type="text/event-stream",
         headers={

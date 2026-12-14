@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from config import settings
+from core.prompt_guard import allow_external_llm_call, redact_sensitive_egress, sanitize_untrusted_text
 from rag.retriever import rag_engine
 
 PLACE_CN = {
@@ -14,11 +15,14 @@ PLACE_CN = {
 
 
 async def _try_llm_json_or_text(sys_prompt: str, user_prompt: str, as_json: bool = False) -> Optional[Any]:
+    if not allow_external_llm_call(settings.llm_base_url):
+        return None
     llm_ready = bool(settings.llm_base_url) and (
         "localhost:11434" in settings.llm_base_url or bool(settings.llm_api_key)
     )
     if not llm_ready:
         return None
+    clean_user = redact_sensitive_egress(sanitize_untrusted_text(user_prompt, max_len=4000)[0])
     headers = {"Content-Type": "application/json"}
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
@@ -27,7 +31,7 @@ async def _try_llm_json_or_text(sys_prompt: str, user_prompt: str, as_json: bool
         "temperature": 0.2,
         "messages": [
             {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": user_prompt},
+            {"role": "user", "content": clean_user},
         ],
     }
     if as_json:
@@ -95,6 +99,9 @@ async def recommend_eval_params(
         "recommended_params": rec_params,
         "rationale_items": rationale,
         "requires_human_confirm": True,
+        "human_review_status": "AI_SUGGESTION_UNCONFIRMED",
+        "content_source": "ai-service-eval-assist",
+        "safety_boundary_notice": "GliHub 仅作为工业安全管理与决策支持系统，AI 参数建议须经评价工程师复核，严禁作为 SIS/ESD 独立控制依据。",
         "dynamic_re_eval_triggered": (open_orders_count + recent_alerts_count) >= 2,
     }
 
@@ -131,6 +138,9 @@ async def generate_eval_report(
         return {
             "report_markdown": llm_md,
             "generated_by": settings.llm_model,
+            "content_source": f"llm:{settings.llm_model}",
+            "human_review_required": True,
+            "safety_boundary_notice": "本报告为安全管理决策辅助文书，严禁直接作为 SIS/ESD 安全联锁触发依据。",
             "cited_laws": laws,
         }
 
@@ -192,5 +202,8 @@ async def generate_eval_report(
     return {
         "report_markdown": md,
         "generated_by": "glihub-deterministic-report-engine-v2",
+        "content_source": "glihub-deterministic-report-engine-v2",
+        "human_review_required": True,
+        "safety_boundary_notice": "本报告为安全管理决策辅助文书，严禁直接作为 SIS/ESD 安全联锁触发依据。",
         "cited_laws": laws,
     }

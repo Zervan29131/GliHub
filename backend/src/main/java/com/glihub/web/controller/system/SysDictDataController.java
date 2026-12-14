@@ -3,7 +3,6 @@ package com.glihub.web.controller.system;
 import java.util.ArrayList;
 import java.util.List;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,11 +33,14 @@ import com.glihub.system.service.ISysDictTypeService;
 @RequestMapping("/system/dict/data")
 public class SysDictDataController extends BaseController
 {
-    @Autowired
-    private ISysDictDataService dictDataService;
+    private final ISysDictDataService dictDataService;
+    private final ISysDictTypeService dictTypeService;
 
-    @Autowired
-    private ISysDictTypeService dictTypeService;
+    public SysDictDataController(ISysDictDataService dictDataService, ISysDictTypeService dictTypeService)
+    {
+        this.dictDataService = dictDataService;
+        this.dictTypeService = dictTypeService;
+    }
 
     @PreAuthorize("@ss.hasPermi('system:dict:list')")
     @GetMapping("/list")

@@ -66,17 +66,25 @@
   </div>
 </template>
 
-<script setup name="EhsAiCopilot">
+<script setup lang="ts" name="EhsAiCopilot">
 import { ElNotification } from 'element-plus'
+import { CopilotSseFrameSchema, WebSocketAlertEventSchema } from '@/schemas/ehsSchemas'
+import type { KbCitationItem } from '@/types/ehs'
 import { getToken } from '@/utils/auth'
+
+interface ChatBubble {
+  role: 'user' | 'assistant'
+  content: string
+  citations?: KbCitationItem[]
+}
 
 const route = useRoute()
 const drawerVisible = ref(false)
 const streaming = ref(false)
 const inputQuestion = ref('')
-const chatScrollRef = ref(null)
-let wsInstance = null
-let reconnectTimer = null
+const chatScrollRef = ref<HTMLElement | null>(null)
+let wsInstance: WebSocket | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
 const presetQuestions = [
   '作业人员未佩戴安全帽违反《安全生产法》哪一条？',
@@ -85,7 +93,7 @@ const presetQuestions = [
   '危化品专用仓库双人双锁规定出自哪部法规？'
 ]
 
-const messages = ref([
+const messages = ref<ChatBubble[]>([
   {
     role: 'assistant',
     content: '您好！我是 GliHub 企业级安全合规助手。已连接安全生产法律法规与 GB 18218 / GB 30871 向量知识库，可随时为您提供带精准法条出处的合规解答。',
@@ -101,13 +109,13 @@ function scrollToBottom() {
   })
 }
 
-async function sendPrompt(presetText) {
+async function sendPrompt(presetText?: string) {
   const text = (presetText || inputQuestion.value || '').trim()
   if (!text || streaming.value) return
   inputQuestion.value = ''
 
   messages.value.push({ role: 'user', content: text })
-  const assistantMsg = reactive({ role: 'assistant', content: '', citations: [] })
+  const assistantMsg = reactive<ChatBubble>({ role: 'assistant', content: '', citations: [] })
   messages.value.push(assistantMsg)
   streaming.value = true
   scrollToBottom()
@@ -115,18 +123,18 @@ async function sendPrompt(presetText) {
   const baseApi = import.meta.env.VITE_APP_BASE_API || '/dev-api'
   const historyPayload = messages.value
     .slice(0, -1)
-    .map(m => ({ role: m.role, content: m.content }))
+    .map((m) => ({ role: m.role, content: m.content }))
 
   try {
     const resp = await fetch(`${baseApi}/ehs/kb/chat/stream`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + getToken()
+        Authorization: 'Bearer ' + (getToken() || '')
       },
       body: JSON.stringify({
         messages: historyPayload,
-        context_summary: `当前访问路由: ${route.path} (${route.meta?.title || '安全管理页面'})`
+        context_summary: `当前访问路由: ${route.path} (${String(route.meta?.title || '安全管理页面')})`
       })
     })
     if (!resp.ok || !resp.body) {
@@ -150,18 +158,23 @@ async function sendPrompt(presetText) {
         const dataPart = ln.slice(5).trim()
         if (!dataPart || dataPart === '[DONE]') continue
         try {
-          const obj = JSON.parse(dataPart)
+          const parsed = CopilotSseFrameSchema.safeParse(JSON.parse(dataPart))
+          if (!parsed.success) continue
+          const obj = parsed.data
           if (obj.type === 'citations' && Array.isArray(obj.citations)) {
             assistantMsg.citations = obj.citations
           } else if (obj.type === 'delta' && obj.delta) {
             assistantMsg.content += obj.delta
           }
           scrollToBottom()
-        } catch (_) {}
+        } catch {
+          // ignore malformed partial SSE JSON frame
+        }
       }
     }
-  } catch (err) {
-    assistantMsg.content = '网络流中断：' + (err.message || '未知错误')
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '未知错误'
+    assistantMsg.content = '网络流中断：' + msg
   } finally {
     streaming.value = false
     scrollToBottom()
@@ -169,15 +182,18 @@ async function sendPrompt(presetText) {
 }
 
 function connectAlertWebSocket() {
-  if (!getToken()) return
+  const token = getToken()
+  if (!token) return
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const baseApi = import.meta.env.VITE_APP_BASE_API || '/dev-api'
-  const wsUrl = `${proto}//${window.location.host}${baseApi}/ws/alerts`
+  const wsUrl = `${proto}//${window.location.host}${baseApi}/ws/alerts?token=${encodeURIComponent(token)}`
   try {
     wsInstance = new WebSocket(wsUrl)
-    wsInstance.onmessage = (evt) => {
+    wsInstance.onmessage = (evt: MessageEvent<string>) => {
       try {
-        const msg = JSON.parse(evt.data)
+        const parsed = WebSocketAlertEventSchema.safeParse(JSON.parse(evt.data))
+        if (!parsed.success) return
+        const msg = parsed.data
         if (msg.event === 'VISION_ALERT' && msg.data) {
           const a = msg.data
           ElNotification({
@@ -187,12 +203,16 @@ function connectAlertWebSocket() {
             duration: 7000
           })
         }
-      } catch (_) {}
+      } catch {
+        // ignore invalid WS payload
+      }
     }
     wsInstance.onclose = () => {
       reconnectTimer = setTimeout(connectAlertWebSocket, 10000)
     }
-  } catch (_) {}
+  } catch {
+    // ignore WS startup failure in headless/sandboxed environments
+  }
 }
 
 onMounted(() => {

@@ -1,12 +1,14 @@
 package com.glihub.web.controller.common;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,8 +34,12 @@ public class CommonController
 {
     private static final Logger log = LoggerFactory.getLogger(CommonController.class);
 
-    @Autowired
-    private ServerConfig serverConfig;
+    private final ServerConfig serverConfig;
+
+    public CommonController(ServerConfig serverConfig)
+    {
+        this.serverConfig = serverConfig;
+    }
 
     private static final String FILE_DELIMETER = ",";
 
@@ -50,17 +56,24 @@ public class CommonController
         {
             if (!FileUtils.checkAllowDownload(fileName))
             {
-                throw new Exception(StringUtils.format("文件名称({})非法，不允许下载。 ", fileName));
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                return;
             }
-            String realFileName = System.currentTimeMillis() + fileName.substring(fileName.indexOf("_") + 1);
-            String filePath = GliHubConfig.getDownloadPath() + fileName;
+            Path baseDir = Paths.get(GliHubConfig.getDownloadPath()).toAbsolutePath().normalize();
+            Path targetPath = baseDir.resolve(fileName).normalize();
+            if (!targetPath.startsWith(baseDir) || !Files.isRegularFile(targetPath))
+            {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            String realFileName = System.currentTimeMillis() + targetPath.getFileName().toString().substring(targetPath.getFileName().toString().indexOf("_") + 1);
 
             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
             FileUtils.setAttachmentResponseHeader(response, realFileName);
-            FileUtils.writeBytes(filePath, response.getOutputStream());
-            if (delete)
+            FileUtils.writeBytes(targetPath.toString(), response.getOutputStream());
+            if (Boolean.TRUE.equals(delete))
             {
-                FileUtils.deleteFile(filePath);
+                FileUtils.deleteFile(targetPath.toString());
             }
         }
         catch (Exception e)
@@ -143,17 +156,27 @@ public class CommonController
         {
             if (!FileUtils.checkAllowDownload(resource))
             {
-                throw new Exception(StringUtils.format("资源文件({})非法，不允许下载。 ", resource));
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                return;
             }
             // 本地资源路径
-            String localPath = GliHubConfig.getProfile();
-            // 数据库资源地址
-            String downloadPath = localPath + StringUtils.substringAfter(resource, Constants.RESOURCE_PREFIX);
+            Path baseProfile = Paths.get(GliHubConfig.getProfile()).toAbsolutePath().normalize();
+            String subPath = StringUtils.substringAfter(resource, Constants.RESOURCE_PREFIX);
+            while (subPath.startsWith("/"))
+            {
+                subPath = subPath.substring(1);
+            }
+            Path downloadPath = baseProfile.resolve(subPath).normalize();
+            if (!downloadPath.startsWith(baseProfile) || !Files.isRegularFile(downloadPath))
+            {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
             // 下载名称
-            String downloadName = StringUtils.substringAfterLast(downloadPath, "/");
+            String downloadName = downloadPath.getFileName().toString();
             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
             FileUtils.setAttachmentResponseHeader(response, downloadName);
-            FileUtils.writeBytes(downloadPath, response.getOutputStream());
+            FileUtils.writeBytes(downloadPath.toString(), response.getOutputStream());
         }
         catch (Exception e)
         {

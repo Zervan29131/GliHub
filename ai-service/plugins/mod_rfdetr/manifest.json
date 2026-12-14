@@ -12,5 +12,10 @@
   "default_precision_cpu": "fp16",
   "required_imports": ["rfdetr"],
   "fallback_behavior": "无独显 (cpu-int8 / local-q4) 环境自动置灰保护内存，调用请求平滑降级至 mod-yolo26 INT8 引擎。",
-  "entrypoint": "plugins.mod_rfdetr.plugin:RfDetrPlugin"
+  "entrypoint": "plugins.mod_rfdetr.plugin:RfDetrPlugin",
+  "software_license": "Apache-2.0 (rfdetr / DINOv2 backbone)",
+  "model_license": "Apache-2.0 (verify specific fine-tuned checkpoint card if customized)",
+  "commercial_status": "PERMISSIVE",
+  "requires_commercial_ack": false,
+  "license_notice": "RF-DETR 主体与 DINOv2 主干采用 Apache-2.0 宽松开源许可，允许保留版权声明与 NOTICE 后商用（若加载第三方微调权重需单独核对权重卡）。"
 }

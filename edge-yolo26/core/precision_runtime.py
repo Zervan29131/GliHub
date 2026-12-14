@@ -57,15 +57,98 @@ def detect_chip_model() -> str:
     return f"{platform.processor() or sys_name} ({machine})"
 
 
+def _in_container() -> bool:
+    if Path("/.dockerenv").exists():
+        return True
+    cg = Path("/proc/1/cgroup")
+    if cg.exists():
+        txt = cg.read_text(encoding="utf-8", errors="ignore")
+        return any(tok in txt for tok in ("docker", "containerd", "kubepods", "podman"))
+    return False
+
+
+def inspect_edge_onnx_file(model_path: Path) -> Dict[str, Any]:
+    """Lightweight protobuf preflight check for edge ONNX weights (no `onnx` wheel needed)."""
+    p = Path(model_path).resolve()
+    raw = p.read_bytes()
+    if len(raw) < 64:
+        raise ValueError(f"Invalid ONNX model (<64 bytes): {p.name}")
+
+    def _rv_buf(buf: bytes, pos: int) -> Tuple[int, int]:
+        v, s = 0, 0
+        while pos < len(buf):
+            b = buf[pos]
+            pos += 1
+            v |= (b & 0x7F) << s
+            if not (b & 0x80):
+                return v, pos
+            s += 7
+        raise ValueError("Truncated protobuf varint")
+
+    idx, ir_ver, has_graph = 0, None, False
+    opsets: Dict[str, int] = {}
+    while idx < len(raw):
+        tag, idx = _rv_buf(raw, idx)
+        fn, wt = tag >> 3, tag & 7
+        if wt == 0:
+            v, idx = _rv_buf(raw, idx)
+            if fn == 1:
+                ir_ver = v
+        elif wt == 1:
+            idx += 8
+        elif wt == 2:
+            ln, idx = _rv_buf(raw, idx)
+            if fn == 7:
+                has_graph = True
+            elif fn == 8:
+                sub = raw[idx : idx + ln]
+                si, dom, ver = 0, "", 0
+                while si < len(sub):
+                    st, si = _rv_buf(sub, si)
+                    sfn, swt = st >> 3, st & 7
+                    if swt == 2:
+                        sln, si = _rv_buf(sub, si)
+                        if sfn == 1:
+                            dom = sub[si : si + sln].decode("utf-8", "replace")
+                        si += sln
+                    elif swt == 0:
+                        ver, si = _rv_buf(sub, si)
+                    elif swt == 1:
+                        si += 8
+                    elif swt == 5:
+                        si += 4
+                    else:
+                        break
+                opsets[dom or "ai.onnx"] = ver
+            idx += ln
+        elif wt == 5:
+            idx += 4
+        else:
+            raise ValueError(f"Unsupported protobuf wire type {wt}")
+
+    default_opset = opsets.get("ai.onnx", 0)
+    if not has_graph or not ir_ver or ir_ver > 11:
+        raise ValueError(f"Incompatible ONNX IR={ir_ver}, has_graph={has_graph}")
+    if default_opset and not (11 <= default_opset <= 22):
+        raise ValueError(f"Incompatible ONNX opset={default_opset} (supported 11..22)")
+    return {
+        "ir_version": ir_ver,
+        "default_opset": default_opset,
+        "opsets": opsets,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
 def select_execution_providers(precision_mode: str, model_path: Path) -> Tuple[List[str], str]:
     """
     Hardware auto-detection priority:
     1. CUDA / TensorRT (NVIDIA GPU)
     2. DirectML (Windows GPU/iGPU)
     3. OpenVINO (x86 INT8/FP16)
-    4. CoreML (Apple Silicon FP16) / ARM64 CPU KleidiAI INT8 (for QDQ .int8.onnx)
+    4. CoreML (Apple Silicon FP16 host only) / ARM64 CPU KleidiAI INT8 (for QDQ .int8.onnx)
     5. CPUExecutionProvider (AVX2 / VNNI / ARM64 NEON / XNNPACK)
     """
+    in_container = _in_container()
     available = ort.get_available_providers()
     is_int8_model = ".int8." in model_path.name.lower() or precision_mode.lower() == "int8"
 
@@ -76,11 +159,9 @@ def select_execution_providers(precision_mode: str, model_path: Path) -> Tuple[L
         chosen.append("CUDAExecutionProvider")
     if "OpenVINOExecutionProvider" in available:
         chosen.append("OpenVINOExecutionProvider")
-    if "DmlExecutionProvider" in available and not is_int8_model:
+    if "DmlExecutionProvider" in available and not is_int8_model and not in_container:
         chosen.append("DmlExecutionProvider")
-    # On Apple Silicon, QDQ Static INT8 runs natively on ARM64 NEON/KleidiAI via CPUExecutionProvider
-    # without CoreML subgraph partition fallback overhead; FP16/FP32 uses CoreML.
-    if "CoreMLExecutionProvider" in available and not is_int8_model:
+    if "CoreMLExecutionProvider" in available and not is_int8_model and not in_container:
         chosen.append("CoreMLExecutionProvider")
     chosen.append("CPUExecutionProvider")
 
@@ -181,11 +262,24 @@ class OnnxYoloEngine:
         self.precision_mode = precision_mode
         self.imgsz = imgsz
         total_cores = os.cpu_count() or 4
-        self.cpu_threads = cpu_threads if cpu_threads > 0 else min(4, max(1, total_cores // 2))
+        env_intra = int(os.getenv("ORT_INTRA_THREADS", "0") or 0)
+        resolved_threads = cpu_threads if cpu_threads > 0 else (env_intra if env_intra > 0 else min(4, max(1, total_cores // 2)))
+        self.cpu_threads = resolved_threads
+        self.ort_intra_threads = resolved_threads
+        self.ort_inter_threads = max(1, int(os.getenv("ORT_INTER_THREADS", "1") or 1))
+        self.opencv_num_threads = max(1, int(os.getenv("OPENCV_NUM_THREADS", "2") or 2))
+        try:
+            cv2.setNumThreads(self.opencv_num_threads)
+        except Exception:
+            pass
         self.default_names = default_names or COCO_NAMES_80
 
         self.model_path = Path(model_path)
         self.model_sha256 = ""
+        self.onnx_ir_version: Optional[int] = None
+        self.onnx_opset: Optional[int] = None
+        self.quantization_type = "INT8_QDQ"
+        self.fallback_used = False
         self.session: Optional[ort.InferenceSession] = None
         self.input_name = "images"
         self.input_dtype = "tensor(float)"
@@ -202,10 +296,11 @@ class OnnxYoloEngine:
         if not target.exists():
             raise FileNotFoundError(f"ONNX model not found: {target}")
 
+        preflight = inspect_edge_onnx_file(target)
         providers, _ = select_execution_providers(self.precision_mode, target)
         sess_opts = ort.SessionOptions()
-        sess_opts.intra_op_num_threads = self.cpu_threads
-        sess_opts.inter_op_num_threads = 1
+        sess_opts.intra_op_num_threads = self.ort_intra_threads
+        sess_opts.inter_op_num_threads = self.ort_inter_threads
         sess_opts.enable_cpu_mem_arena = False
         sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
@@ -215,7 +310,12 @@ class OnnxYoloEngine:
                 self.session = None
                 gc.collect()
 
-        new_sess = ort.InferenceSession(str(target), sess_options=sess_opts, providers=providers)
+        fallback_used = False
+        try:
+            new_sess = ort.InferenceSession(str(target), sess_options=sess_opts, providers=providers)
+        except Exception:
+            new_sess = ort.InferenceSession(str(target), sess_options=sess_opts, providers=["CPUExecutionProvider"])
+            fallback_used = True
         inp = new_sess.get_inputs()[0]
         inp_shape = inp.shape
         resolved_imgsz = self.imgsz
@@ -239,12 +339,18 @@ class OnnxYoloEngine:
             len(out0_shape) == 3 and out0_shape[1] in (100, 300)
         )
         task_meta = str(meta.get("task", "detect")).lower()
-        sha = compute_sha256(target)
+        sha = preflight["sha256"] or compute_sha256(target)
 
         with self._lock:
             self.session = new_sess
             self.model_path = target
             self.model_sha256 = sha
+            self.onnx_ir_version = preflight.get("ir_version")
+            self.onnx_opset = preflight.get("default_opset")
+            self.quantization_type = (
+                "INT8_QDQ" if ".int8." in target.name.lower() else ("FP16" if ".fp16." in target.name.lower() else "FP32")
+            )
+            self.fallback_used = fallback_used
             self.input_name = inp.name
             self.input_dtype = inp.type
             self.imgsz = resolved_imgsz
@@ -261,12 +367,20 @@ class OnnxYoloEngine:
             "model_file": self.model_path.name,
             "model_path": str(self.model_path),
             "model_sha256": self.model_sha256,
+            "onnx_ir_version": self.onnx_ir_version,
+            "onnx_opset": self.onnx_opset,
+            "quantization_type": self.quantization_type,
+            "fallback_used": self.fallback_used,
+            "running_in_container": _in_container(),
             "precision_mode": "int8"
             if ".int8." in self.model_path.name.lower()
             else ("fp16" if ".fp16." in self.model_path.name.lower() else self.precision_mode),
             "active_provider": self.active_provider,
             "available_providers": ort.get_available_providers(),
             "cpu_threads": self.cpu_threads,
+            "ort_intra_threads": self.ort_intra_threads,
+            "ort_inter_threads": self.ort_inter_threads,
+            "opencv_num_threads": self.opencv_num_threads,
             "imgsz": self.imgsz,
             "is_end2end_no_nms": self.is_end2end,
             "model_task": self.model_task,

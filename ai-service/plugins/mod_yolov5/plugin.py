@@ -8,32 +8,35 @@ import cv2
 from adapters.base import DetectionBox, VisionInferenceOutput, render_detections, translate_label
 from config import settings
 from core.plugin_registry import BaseAiPlugin
-from core.precision import LowPrecisionOnnxRunner, precision_manager
+from core.precision import precision_manager
+from core.unified_runtime import unified_runtime
 
 
 class YoloV5Plugin(BaseAiPlugin):
     """
     Plugin 1 (`mod-yolov5`):
     Runs quantized `yolov5_helmet.int8.onnx` (exported from `yolov5target-main/runs/train/exp15/weights/best.pt`)
-    coupled with lightweight person detection (`yolo26n.int8.onnx`) to identify both `With Helmet` and `without_helmet`.
+    coupled with lightweight person detection (`yolo26n.int8.onnx`) via shared UnifiedInferenceRuntime.
     Zero PyTorch dependency at runtime!
     """
 
     def __init__(self, manifest: Dict[str, Any]) -> None:
         super().__init__(manifest)
-        self._helmet_runner: Optional[LowPrecisionOnnxRunner] = None
-        self._person_runner: Optional[LowPrecisionOnnxRunner] = None
-        self._custom_runners: Dict[str, LowPrecisionOnnxRunner] = {}
+        self._helmet_runner = None
+        self._person_runner = None
+        self._custom_runners: Dict[str, Any] = {}
 
     def _ensure_loaded(self) -> None:
         if self._helmet_runner is None:
             h_path = precision_manager.resolve_onnx_model_file("yolov5_helmet")
             if h_path and h_path.exists():
-                self._helmet_runner = LowPrecisionOnnxRunner(h_path, default_names={0: "With Helmet"})
+                self._helmet_runner = unified_runtime.acquire_runner(
+                    h_path, plugin_id=self.plugin_id, default_names={0: "With Helmet"}
+                )
         if self._person_runner is None and settings.yolov5_coupled_person_check:
             p_path = precision_manager.resolve_onnx_model_file("yolo26n")
             if p_path and p_path.exists():
-                self._person_runner = LowPrecisionOnnxRunner(p_path)
+                self._person_runner = unified_runtime.acquire_runner(p_path, plugin_id=self.plugin_id)
 
     def check_readiness(self) -> tuple[bool, str]:
         h_path = precision_manager.resolve_onnx_model_file("yolov5_helmet")
@@ -58,12 +61,14 @@ class YoloV5Plugin(BaseAiPlugin):
         if not resolved or not resolved.exists():
             raise FileNotFoundError(f"Weight not found: {weights_path}")
         if resolved.suffix.lower() == ".onnx":
-            self._custom_runners[model_code] = LowPrecisionOnnxRunner(resolved)
+            self._custom_runners[model_code] = unified_runtime.acquire_runner(resolved, plugin_id=self.plugin_id)
         else:
             # Map legacy .pt registration to matching quantized .int8.onnx if exported
             h_path = precision_manager.resolve_onnx_model_file("yolov5_helmet")
             if h_path:
-                self._custom_runners[model_code] = LowPrecisionOnnxRunner(h_path, default_names={0: "With Helmet"})
+                self._custom_runners[model_code] = unified_runtime.acquire_runner(
+                    h_path, plugin_id=self.plugin_id, default_names={0: "With Helmet"}
+                )
 
     def predict(
         self,
@@ -105,6 +110,10 @@ class YoloV5Plugin(BaseAiPlugin):
                 has_violation=any(b.is_violation for b in boxes),
                 precision="int8" if ".int8." in runner.model_path.name else "fp16",
                 plugin_id=self.plugin_id,
+                model_version=runner.model_version,
+                model_sha256=runner.model_sha256,
+                quantization_type=runner.quantization_type,
+                inference_backend=runner.active_provider,
             )
 
         if model_code == "yolov5s_coco_local" and self._person_runner is not None:
@@ -134,6 +143,10 @@ class YoloV5Plugin(BaseAiPlugin):
                 has_violation=any(b.is_violation for b in boxes),
                 precision="int8",
                 plugin_id=self.plugin_id,
+                model_version=self._person_runner.model_version,
+                model_sha256=self._person_runner.model_sha256,
+                quantization_type=self._person_runner.quantization_type,
+                inference_backend=self._person_runner.active_provider,
             )
 
         if self._helmet_runner is None:
@@ -226,4 +239,8 @@ class YoloV5Plugin(BaseAiPlugin):
             has_violation=any(b.is_violation for b in boxes),
             precision="int8" if ".int8." in self._helmet_runner.model_path.name else "fp16",
             plugin_id=self.plugin_id,
+            model_version=self._helmet_runner.model_version,
+            model_sha256=self._helmet_runner.model_sha256,
+            quantization_type=self._helmet_runner.quantization_type,
+            inference_backend=self._helmet_runner.active_provider,
         )

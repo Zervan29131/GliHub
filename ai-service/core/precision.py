@@ -25,6 +25,24 @@ COCO_NAMES_80: Dict[int, str] = {
 }
 
 PROFILE_PRESETS: Dict[str, Dict[str, Any]] = {
+    "core": {
+        "title": "0-AI 纯核心确定性底座 (core)",
+        "target_hardware": "任意服务器/工控机 (无 AI 依赖)",
+        "vision_precision": "none",
+        "imgsz": 640,
+        "allow_gpu_heavy": False,
+        "recommended_plugins": [],
+        "llm_vlm_mode": "完全禁用 AI，纯确定性算法运行",
+    },
+    "ai-lite": {
+        "title": "纯 CPU 极速低精度档 (ai-lite / cpu-int8)",
+        "target_hardware": "8GB 无独显办公本 / 2C4G 轻量云主机",
+        "vision_precision": "int8",
+        "imgsz": 640,
+        "allow_gpu_heavy": False,
+        "recommended_plugins": ["mod-yolov5", "mod-yolo26"],
+        "llm_vlm_mode": "仅视觉 INT8 推理 + 确定性规则核验",
+    },
     "cpu-int8": {
         "title": "纯 CPU 极速低精度档 (cpu-int8)",
         "target_hardware": "8GB 无独显办公本 / 2C4G 轻量云主机",
@@ -34,6 +52,15 @@ PROFILE_PRESETS: Dict[str, Dict[str, Any]] = {
         "recommended_plugins": ["mod-yolov5", "mod-yolo26", "mod-vlm", "mod-llm-rag", "mod-ocr"],
         "llm_vlm_mode": "远端 OpenAI 兼容 API 或内置确定性规则/注册安全工程师模板兜底",
     },
+    "ai-standard": {
+        "title": "标准 AI 协同档 (ai-standard)",
+        "target_hardware": "16GB CPU / 企业内网节点",
+        "vision_precision": "int8",
+        "imgsz": 640,
+        "allow_gpu_heavy": False,
+        "recommended_plugins": ["mod-yolov5", "mod-yolo26", "mod-vlm", "mod-llm-rag", "mod-ocr"],
+        "llm_vlm_mode": "ONNX INT8 视觉 + OCR + PG FTS/pgvector RAG 协同",
+    },
     "local-q4": {
         "title": "本地全离线 4-bit 量化档 (local-q4)",
         "target_hardware": "16GB Apple Silicon Mac / 8G~12G 显存工作站",
@@ -42,6 +69,17 @@ PROFILE_PRESETS: Dict[str, Dict[str, Any]] = {
         "allow_gpu_heavy": False,
         "recommended_plugins": ["mod-yolov5", "mod-yolo26", "mod-yoloe", "mod-vlm", "mod-llm-rag", "mod-ocr"],
         "llm_vlm_mode": "本地 Ollama / llama.cpp 运行 GGUF Q4_K_M (qwen3-vl:4b + qwen3:8b)",
+    },
+    "gpu": {
+        "title": "企业级独显全开档 (gpu / gpu-pro)",
+        "target_hardware": "24GB+ NVIDIA GPU 服务器",
+        "vision_precision": "fp16",
+        "imgsz": 640,
+        "allow_gpu_heavy": True,
+        "recommended_plugins": [
+            "mod-yolov5", "mod-yolo26", "mod-rfdetr", "mod-yoloe", "mod-vlm", "mod-llm-rag", "mod-ocr"
+        ],
+        "llm_vlm_mode": "本地 vLLM / TensorRT FP16 全模型并发推理",
     },
     "gpu-pro": {
         "title": "企业级独显全开档 (gpu-pro)",
@@ -100,38 +138,34 @@ class PrecisionManager:
         self.preferred_precision = settings.default_precision or PROFILE_PRESETS[self.deploy_profile]["vision_precision"]
         self.imgsz = int(settings.default_imgsz or 640)
         total_cores = os.cpu_count() or 4
-        self.cpu_threads = settings.cpu_threads if settings.cpu_threads > 0 else min(4, max(1, total_cores // 2))
+        default_intra = settings.cpu_threads if settings.cpu_threads > 0 else min(4, max(1, total_cores // 2))
+        env_intra = int(os.getenv("ORT_INTRA_THREADS", str(getattr(settings, "ort_intra_threads", 0) or 0)))
+        self.cpu_threads = env_intra if env_intra > 0 else default_intra
+        self.ort_intra_threads = self.cpu_threads
+        self.ort_inter_threads = max(1, int(os.getenv("ORT_INTER_THREADS", str(getattr(settings, "ort_inter_threads", 1) or 1))))
+        self.opencv_num_threads = max(1, int(os.getenv("OPENCV_NUM_THREADS", str(getattr(settings, "opencv_num_threads", 2) or 2))))
+        try:
+            import cv2  # type: ignore
+
+            cv2.setNumThreads(self.opencv_num_threads)
+        except Exception:
+            pass
 
     def detect_hardware(self) -> Dict[str, Any]:
-        ort_available = False
-        providers: List[str] = []
-        try:
-            import onnxruntime as ort  # type: ignore
+        from core.unified_runtime import probe_execution_providers
 
-            ort_available = True
-            providers = list(ort.get_available_providers())
-        except ImportError:
-            providers = []
+        ep_probe = probe_execution_providers(precision_mode=self.preferred_precision)
+        ort_available = ep_probe["ort_installed"]
+        providers = ep_probe["available_providers"]
 
         has_cuda = "CUDAExecutionProvider" in providers or "TensorrtExecutionProvider" in providers
         has_coreml = "CoreMLExecutionProvider" in providers
         has_dml = "DmlExecutionProvider" in providers
         has_openvino = "OpenVINOExecutionProvider" in providers
 
-        # Also check torch CUDA/MPS if torch happens to be installed in gpu-pro / local-q4
-        torch_cuda = False
-        torch_mps = False
-        try:
-            import torch  # type: ignore
-
-            torch_cuda = bool(torch.cuda.is_available())
-            torch_mps = bool(hasattr(torch.backends, "mps") and torch.backends.mps.is_available())
-        except ImportError:
-            pass
-
-        if has_cuda or torch_cuda:
+        if has_cuda:
             tier = "cuda"
-        elif has_coreml or torch_mps:
+        elif has_coreml and not ep_probe["running_in_container"]:
             tier = "apple-silicon"
         elif has_dml:
             tier = "directml"
@@ -144,15 +178,25 @@ class PrecisionManager:
             "os_arch": f"{platform.system().lower()}-{platform.machine().lower()}",
             "chip_model": detect_chip_model(),
             "accelerator_tier": tier,
-            "has_dedicated_gpu": bool(has_cuda or torch_cuda),
-            "has_apple_neural_or_mps": bool(has_coreml or torch_mps),
+            "has_dedicated_gpu": bool(has_cuda),
+            "has_apple_neural_or_mps": bool(has_coreml and not ep_probe["running_in_container"]),
+            "running_in_container": ep_probe["running_in_container"],
             "onnxruntime_installed": ort_available,
+            "onnxruntime_version": ep_probe["ort_version"],
             "available_ort_providers": providers,
+            "selected_ort_providers": ep_probe["selected_providers"],
+            "fallback_triggered": ep_probe["fallback_triggered"],
+            "fallback_reason": ep_probe["fallback_reason"],
+            "container_boundary_note": ep_probe["boundary_note"],
             "deploy_profile": self.deploy_profile,
             "profile_detail": PROFILE_PRESETS.get(self.deploy_profile, PROFILE_PRESETS["cpu-int8"]),
             "preferred_precision": self.preferred_precision,
             "imgsz": self.imgsz,
             "cpu_threads": self.cpu_threads,
+            "ort_intra_threads": self.ort_intra_threads,
+            "ort_inter_threads": self.ort_inter_threads,
+            "opencv_num_threads": self.opencv_num_threads,
+            "inference_concurrency": int(getattr(settings, "inference_concurrency", 2)),
         }
 
     def update_profile(
@@ -210,30 +254,50 @@ class LowPrecisionOnnxRunner:
     Supports YOLO26 end-to-end no-NMS (`detect`, `pose`, `seg`, `obb`) and YOLOv5 `(1, 25200, 5+nc)`.
     """
 
-    def __init__(self, model_path: Path, default_names: Optional[Dict[int, str]] = None) -> None:
+    def __init__(
+        self,
+        model_path: Path,
+        default_names: Optional[Dict[int, str]] = None,
+        preferred_providers: Optional[List[str]] = None,
+        preflight_meta: Optional[Dict[str, Any]] = None,
+        provider_probe: Optional[Dict[str, Any]] = None,
+    ) -> None:
         import onnxruntime as ort  # type: ignore
 
         self.model_path = Path(model_path).resolve()
         self.default_names = default_names or COCO_NAMES_80
         is_int8 = ".int8." in self.model_path.name.lower()
 
-        avail = ort.get_available_providers()
-        providers: List[str] = []
-        if "CUDAExecutionProvider" in avail:
-            providers.append("CUDAExecutionProvider")
-        if "OpenVINOExecutionProvider" in avail:
-            providers.append("OpenVINOExecutionProvider")
-        if "CoreMLExecutionProvider" in avail and not is_int8:
-            providers.append("CoreMLExecutionProvider")
-        providers.append("CPUExecutionProvider")
+        if preferred_providers:
+            providers = list(preferred_providers)
+        else:
+            avail = ort.get_available_providers()
+            providers = []
+            if "CUDAExecutionProvider" in avail:
+                providers.append("CUDAExecutionProvider")
+            if "OpenVINOExecutionProvider" in avail:
+                providers.append("OpenVINOExecutionProvider")
+            if "CoreMLExecutionProvider" in avail and not is_int8:
+                providers.append("CoreMLExecutionProvider")
+            providers.append("CPUExecutionProvider")
 
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = precision_manager.cpu_threads
-        opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = precision_manager.ort_intra_threads
+        opts.inter_op_num_threads = precision_manager.ort_inter_threads
         opts.enable_cpu_mem_arena = False
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
-        self.session = ort.InferenceSession(str(self.model_path), sess_options=opts, providers=providers)
+        try:
+            self.session = ort.InferenceSession(str(self.model_path), sess_options=opts, providers=providers)
+        except Exception:
+            # Conditional fallback to strict CPUExecutionProvider if accelerated EP initialization fails
+            self.session = ort.InferenceSession(
+                str(self.model_path), sess_options=opts, providers=["CPUExecutionProvider"]
+            )
+            self.fallback_used = True
+        else:
+            self.fallback_used = bool(provider_probe and provider_probe.get("fallback_triggered", False))
+
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
         self.input_dtype = inp.type
@@ -241,6 +305,11 @@ class LowPrecisionOnnxRunner:
         self.active_provider = self.session.get_providers()[0]
 
         meta = self.session.get_modelmeta().custom_metadata_map or {}
+        self.model_sha256 = (preflight_meta or {}).get("sha256") or sha256_digest(self.model_path)
+        self.quantization_type = (preflight_meta or {}).get("quantization_type") or (
+            "INT8_QDQ" if is_int8 else ("FP16" if ".fp16." in self.model_path.name.lower() else "FP32")
+        )
+        self.model_version = str(meta.get("version") or ("exp15-best" if "yolov5_helmet" in self.model_path.name else "onnx-local"))
         self.names = dict(self.default_names)
         if "names" in meta:
             try:

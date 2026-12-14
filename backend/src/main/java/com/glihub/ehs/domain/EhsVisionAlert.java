@@ -1,5 +1,7 @@
 package com.glihub.ehs.domain;
 
+import java.util.Date;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.glihub.common.core.domain.BaseEntity;
 
 /**
@@ -32,6 +34,29 @@ public class EhsVisionAlert extends BaseEntity
     private String citedLawsJson;
     private String handleStatus;
     private Long orderId;
+    private String eventId;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date occurredAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date receivedAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date ackedAt;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date handledAt;
+    private String tenantId;
+    private String modelVersion;
+    private String modelSha256;
+    private String quantizationType;
+    private String inferenceBackend;
+    private Double maxConfidence;
+    private String thresholdVersion;
+    private String aiRawResultJson;
+    private String humanReviewConclusion;
+    private String finalConclusion;
+    private Long reviewerId;
+    private String evidenceSha256;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date retentionUntil;
 
     public Long getAlertId() { return alertId; }
     public void setAlertId(Long alertId) { this.alertId = alertId; }
@@ -101,4 +126,58 @@ public class EhsVisionAlert extends BaseEntity
 
     public Long getOrderId() { return orderId; }
     public void setOrderId(Long orderId) { this.orderId = orderId; }
+
+    public String getEventId() { return eventId; }
+    public void setEventId(String eventId) { this.eventId = eventId; }
+
+    public Date getOccurredAt() { return occurredAt; }
+    public void setOccurredAt(Date occurredAt) { this.occurredAt = occurredAt; }
+
+    public Date getReceivedAt() { return receivedAt; }
+    public void setReceivedAt(Date receivedAt) { this.receivedAt = receivedAt; }
+
+    public Date getAckedAt() { return ackedAt; }
+    public void setAckedAt(Date ackedAt) { this.ackedAt = ackedAt; }
+
+    public Date getHandledAt() { return handledAt; }
+    public void setHandledAt(Date handledAt) { this.handledAt = handledAt; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
+
+    public String getModelVersion() { return modelVersion; }
+    public void setModelVersion(String modelVersion) { this.modelVersion = modelVersion; }
+
+    public String getModelSha256() { return modelSha256; }
+    public void setModelSha256(String modelSha256) { this.modelSha256 = modelSha256; }
+
+    public String getQuantizationType() { return quantizationType; }
+    public void setQuantizationType(String quantizationType) { this.quantizationType = quantizationType; }
+
+    public String getInferenceBackend() { return inferenceBackend; }
+    public void setInferenceBackend(String inferenceBackend) { this.inferenceBackend = inferenceBackend; }
+
+    public Double getMaxConfidence() { return maxConfidence; }
+    public void setMaxConfidence(Double maxConfidence) { this.maxConfidence = maxConfidence; }
+
+    public String getThresholdVersion() { return thresholdVersion; }
+    public void setThresholdVersion(String thresholdVersion) { this.thresholdVersion = thresholdVersion; }
+
+    public String getAiRawResultJson() { return aiRawResultJson; }
+    public void setAiRawResultJson(String aiRawResultJson) { this.aiRawResultJson = aiRawResultJson; }
+
+    public String getHumanReviewConclusion() { return humanReviewConclusion; }
+    public void setHumanReviewConclusion(String humanReviewConclusion) { this.humanReviewConclusion = humanReviewConclusion; }
+
+    public String getFinalConclusion() { return finalConclusion; }
+    public void setFinalConclusion(String finalConclusion) { this.finalConclusion = finalConclusion; }
+
+    public Long getReviewerId() { return reviewerId; }
+    public void setReviewerId(Long reviewerId) { this.reviewerId = reviewerId; }
+
+    public String getEvidenceSha256() { return evidenceSha256; }
+    public void setEvidenceSha256(String evidenceSha256) { this.evidenceSha256 = evidenceSha256; }
+
+    public Date getRetentionUntil() { return retentionUntil; }
+    public void setRetentionUntil(Date retentionUntil) { this.retentionUntil = retentionUntil; }
 }

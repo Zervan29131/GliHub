@@ -66,6 +66,24 @@
         <result property="citedLawsJson"     column="cited_laws_json" />
         <result property="handleStatus"      column="handle_status" />
         <result property="orderId"           column="order_id" />
+        <result property="eventId"           column="event_id" />
+        <result property="occurredAt"        column="occurred_at" />
+        <result property="receivedAt"        column="received_at" />
+        <result property="ackedAt"           column="acked_at" />
+        <result property="handledAt"         column="handled_at" />
+        <result property="tenantId"          column="tenant_id" />
+        <result property="modelVersion"      column="model_version" />
+        <result property="modelSha256"       column="model_sha256" />
+        <result property="quantizationType"  column="quantization_type" />
+        <result property="inferenceBackend"  column="inference_backend" />
+        <result property="maxConfidence"     column="max_confidence" />
+        <result property="thresholdVersion"  column="threshold_version" />
+        <result property="aiRawResultJson"   column="ai_raw_result_json" />
+        <result property="humanReviewConclusion" column="human_review_conclusion" />
+        <result property="finalConclusion"   column="final_conclusion" />
+        <result property="reviewerId"        column="reviewer_id" />
+        <result property="evidenceSha256"    column="evidence_sha256" />
+        <result property="retentionUntil"    column="retention_until" />
         <result property="createBy"          column="create_by" />
         <result property="createTime"        column="create_time" />
     </resultMap>
@@ -168,11 +186,17 @@
                a.place_type, a.model_code, a.prompt_text, a.raw_image_url, a.annotated_image_url,
                a.detections_json::text AS detections_json, a.inference_ms, a.vlm_reviewed, a.vlm_model,
                a.is_real_hazard, a.violation_type, a.severity, a.vlm_description, a.vlm_suggestion,
-               a.cited_laws_json::text AS cited_laws_json, a.handle_status, a.order_id, a.create_by, a.create_time
+               a.cited_laws_json::text AS cited_laws_json, a.handle_status, a.order_id,
+               a.event_id, a.occurred_at, a.received_at, a.acked_at, a.handled_at,
+               a.tenant_id, a.model_version, a.model_sha256, a.quantization_type, a.inference_backend,
+               a.max_confidence, a.threshold_version, a.ai_raw_result_json::text AS ai_raw_result_json,
+               a.human_review_conclusion, a.final_conclusion, a.reviewer_id, a.evidence_sha256, a.retention_until,
+               a.create_by, a.create_time
         FROM ehs_vision_alert a
         LEFT JOIN sys_dept d ON a.dept_id = d.dept_id
         LEFT JOIN ehs_camera_point p ON a.point_id = p.point_id
         <where>
+            <if test="tenantId != null and tenantId != ''">AND a.tenant_id = #{tenantId}</if>
             <if test="placeType != null and placeType != ''">AND a.place_type = #{placeType}</if>
             <if test="deptId != null">AND a.dept_id = #{deptId}</if>
             <if test="severity != null and severity != ''">AND a.severity = #{severity}</if>
@@ -187,7 +211,12 @@
                a.place_type, a.model_code, a.prompt_text, a.raw_image_url, a.annotated_image_url,
                a.detections_json::text AS detections_json, a.inference_ms, a.vlm_reviewed, a.vlm_model,
                a.is_real_hazard, a.violation_type, a.severity, a.vlm_description, a.vlm_suggestion,
-               a.cited_laws_json::text AS cited_laws_json, a.handle_status, a.order_id, a.create_by, a.create_time
+               a.cited_laws_json::text AS cited_laws_json, a.handle_status, a.order_id,
+               a.event_id, a.occurred_at, a.received_at, a.acked_at, a.handled_at,
+               a.tenant_id, a.model_version, a.model_sha256, a.quantization_type, a.inference_backend,
+               a.max_confidence, a.threshold_version, a.ai_raw_result_json::text AS ai_raw_result_json,
+               a.human_review_conclusion, a.final_conclusion, a.reviewer_id, a.evidence_sha256, a.retention_until,
+               a.create_by, a.create_time
         FROM ehs_vision_alert a
         LEFT JOIN sys_dept d ON a.dept_id = d.dept_id
         LEFT JOIN ehs_camera_point p ON a.point_id = p.point_id
@@ -199,13 +228,27 @@
             alert_no, point_id, dept_id, place_type, model_code, prompt_text,
             raw_image_url, annotated_image_url, detections_json, inference_ms,
             vlm_reviewed, vlm_model, is_real_hazard, violation_type, severity,
-            vlm_description, vlm_suggestion, cited_laws_json, handle_status, order_id, create_by, create_time
+            vlm_description, vlm_suggestion, cited_laws_json, handle_status, order_id,
+            event_id, occurred_at, received_at, acked_at, handled_at,
+            tenant_id, model_version, model_sha256, quantization_type, inference_backend,
+            max_confidence, threshold_version, ai_raw_result_json,
+            human_review_conclusion, final_conclusion, reviewer_id, evidence_sha256, retention_until,
+            create_by, create_time
         ) VALUES (
             #{alertNo}, #{pointId}, #{deptId}, COALESCE(#{placeType}, 'production'), #{modelCode}, #{promptText},
             #{rawImageUrl}, #{annotatedImageUrl}, CAST(COALESCE(#{detectionsJson}, '[]') AS jsonb), COALESCE(#{inferenceMs}, 0),
             COALESCE(#{vlmReviewed}, FALSE), #{vlmModel}, COALESCE(#{isRealHazard}, TRUE), #{violationType},
             COALESCE(#{severity}, 'MEDIUM'), #{vlmDescription}, #{vlmSuggestion},
             CAST(COALESCE(#{citedLawsJson}, '[]') AS jsonb), COALESCE(#{handleStatus}, 'PENDING'), #{orderId},
+            #{eventId}, COALESCE(#{occurredAt}, CURRENT_TIMESTAMP), COALESCE(#{receivedAt}, CURRENT_TIMESTAMP),
+            #{ackedAt}, #{handledAt},
+            COALESCE(#{tenantId}, 'default-enterprise'), #{modelVersion}, #{modelSha256},
+            COALESCE(#{quantizationType}, 'INT8_QDQ'), COALESCE(#{inferenceBackend}, 'CPUExecutionProvider'),
+            #{maxConfidence}, COALESCE(#{thresholdVersion}, 'v3.1-default'),
+            CAST(COALESCE(#{aiRawResultJson}, 'null') AS jsonb),
+            COALESCE(#{humanReviewConclusion}, 'PENDING_REVIEW'),
+            COALESCE(#{finalConclusion}, 'PENDING'),
+            #{reviewerId}, #{evidenceSha256}, #{retentionUntil},
             COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
         )
     </insert>
@@ -215,6 +258,10 @@
         <set>
             <if test="handleStatus != null">handle_status = #{handleStatus},</if>
             <if test="orderId != null">order_id = #{orderId},</if>
+            <if test="handledAt != null">handled_at = #{handledAt},</if>
+            <if test="humanReviewConclusion != null">human_review_conclusion = #{humanReviewConclusion},</if>
+            <if test="finalConclusion != null">final_conclusion = #{finalConclusion},</if>
+            <if test="reviewerId != null">reviewer_id = #{reviewerId},</if>
             update_time = CURRENT_TIMESTAMP
         </set>
         WHERE alert_id = #{alertId}

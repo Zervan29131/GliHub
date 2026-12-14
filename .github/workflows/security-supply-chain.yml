@@ -1,0 +1,77 @@
+name: Security & Supply Chain
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  sbom-and-vulnerability-scan:
+    name: CycloneDX SBOM & Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up JDK 25 (Maven SBOM)
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Generate 5-domain CycloneDX 1.5 SBOMs & Verify Policy
+        run: python3 scripts/glihub_cli.py sbom --verify
+
+      - name: Frontend Production Dependency Audit (High/Critical)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Trivy Filesystem Vulnerability & Secret Scan
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: HIGH,CRITICAL
+          trivyignores: .trivyignore.yaml
+          ignore-unfixed: false
+
+      - name: Upload CycloneDX SBOM Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: glihub-cyclonedx-sboms
+          path: |
+            data/sbom/*.cdx.json
+            data/sbom/sbom-index.json
+          retention-days: 30
+
+      - name: Upload Trivy SARIF Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trivy-sarif-report
+          path: trivy-results.sarif
+          retention-days: 30

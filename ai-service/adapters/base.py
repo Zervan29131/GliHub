@@ -32,6 +32,12 @@ class VisionInferenceOutput(BaseModel):
     precision: str = "int8"
     plugin_id: Optional[str] = None
     note: Optional[str] = None
+    # P1-04 Traceability metadata
+    model_version: Optional[str] = None
+    model_sha256: Optional[str] = None
+    quantization_type: Optional[str] = None
+    inference_backend: Optional[str] = None
+    threshold_version: str = "v3.1-default"
 
 
 LABEL_ZH_MAP = {

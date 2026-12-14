@@ -10,7 +10,9 @@ glihub:
   sampleImageDir: ${SAMPLE_IMAGE_DIR:../../yolov5target-main/data/images}
   modelsDir: ${GLIHUB_MODELS_DIR:../data/models}
   edgeSnapsDir: ${GLIHUB_EDGE_SNAPS_DIR:../data/edge_snaps}
-  edgeSharedToken: ${EDGE_SHARED_TOKEN:glihub-edge-shared-token-v3}
+  edgeSharedToken: ${EDGE_SHARED_TOKEN:}
+  edgeMasterKey: ${EDGE_MASTER_KEY:}
+  edgeOtaPublicKey: ${EDGE_OTA_PUBLIC_KEY:}
   aiTimeoutMs: ${AI_TIMEOUT_MS:35000}
 
 server:
@@ -19,7 +21,15 @@ server:
     context-path: /
   tomcat:
     uri-encoding: UTF-8
-    accept-count: 1000
+    accept-count: ${TOMCAT_ACCEPT_COUNT:500}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:4096}
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+
+ehs:
+  ai:
+    bulkhead-interactive: ${EHS_AI_BULKHEAD_INTERACTIVE:8}
+    bulkhead-background: ${EHS_AI_BULKHEAD_BACKGROUND:4}
 
 logging:
   level:
@@ -48,11 +58,11 @@ spring:
     password: ${DB_PASSWORD:postgres}
     hikari:
       pool-name: GliHubHikariPool
-      minimum-idle: 4
-      maximum-pool-size: 20
+      minimum-idle: ${HIKARI_MIN_IDLE:4}
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:15}
       idle-timeout: 300000
       max-lifetime: 1200000
-      connection-timeout: 20000
+      connection-timeout: ${HIKARI_CONN_TIMEOUT_MS:20000}
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     locations: classpath:db/migration
@@ -68,10 +78,10 @@ spring:
       timeout: 10s
       lettuce:
         pool:
-          min-idle: 0
-          max-idle: 8
-          max-active: 16
-          max-wait: -1ms
+          min-idle: ${REDIS_POOL_MIN_IDLE:0}
+          max-idle: ${REDIS_POOL_MAX_IDLE:8}
+          max-active: ${REDIS_POOL_MAX_ACTIVE:12}
+          max-wait: ${REDIS_POOL_MAX_WAIT:3000ms}
 
 springdoc:
   api-docs:
@@ -98,3 +108,22 @@ xss:
   enabled: true
   excludes: /system/notice
   urlPatterns: /system/*
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: glihub-backend

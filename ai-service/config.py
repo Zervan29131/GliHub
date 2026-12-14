@@ -37,12 +37,21 @@ class Settings(BaseSettings):
     ai_service_port: int = 8090
 
     # GliHub 3.0 Low-Precision & Profile controls
-    deploy_profile: str = "cpu-int8"  # cpu-int8 | local-q4 | gpu-pro
+    deploy_profile: str = "cpu-int8"  # core | ai-lite | cpu-int8 | ai-standard | local-q4 | gpu | gpu-pro
     default_precision: str = "int8"   # int8 | fp16 | fp32 | auto
     default_device: str = "auto"
     default_imgsz: int = 640
     cpu_threads: int = 0
+    ort_intra_threads: int = 0
+    ort_inter_threads: int = 1
+    opencv_num_threads: int = 2
+    inference_concurrency: int = 2
+    max_model_memory_mb: int = 512
+    uvicorn_workers: int = 1
+    allow_external_egress: bool = False
     disable_all_plugins: bool = False
+    compliance_mode: str = "dev"  # dev | commercial-strict
+    restricted_model_license_ack: bool = False
 
     data_dir: str = str((GLIHUB_ROOT / "data").resolve())
     models_dir: str = str((GLIHUB_ROOT / "data" / "models").resolve())
@@ -101,6 +110,16 @@ class Settings(BaseSettings):
             cand_v5 = (Path(self.yolov5_repo_dir) / sub_rel).resolve()
             if cand_v5.exists():
                 return cand_v5
+        # Fallback to bundled calibration samples (`<name>` or `calib_*_<name>`) when yolov5target-main is absent
+        calib_dir = (Path(self.data_dir) / "calib_samples").resolve()
+        if calib_dir.exists():
+            basename = Path(norm_str).name
+            direct_calib = (calib_dir / basename).resolve()
+            if direct_calib.exists():
+                return direct_calib
+            prefixed = sorted(calib_dir.glob(f"*_{basename}"))
+            if prefixed and prefixed[0].exists():
+                return prefixed[0].resolve()
         return (GLIHUB_ROOT / path).resolve()
 
 

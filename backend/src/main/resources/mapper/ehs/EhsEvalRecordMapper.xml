@@ -19,6 +19,18 @@
         <result property="aiParamAdviceJson"  column="ai_param_advice_json" />
         <result property="aiReportMarkdown"   column="ai_report_markdown" />
         <result property="evaluator"          column="evaluator" />
+        <result property="tenantId"           column="tenant_id" />
+        <result property="algorithmVersion"   column="algorithm_version" />
+        <result property="formulaVersion"     column="formula_version" />
+        <result property="coefficientVersion" column="coefficient_version" />
+        <result property="standardReference"  column="standard_reference" />
+        <result property="calculationStepsJson" column="calculation_steps_json" />
+        <result property="operatorId"         column="operator_id" />
+        <result property="reviewerId"         column="reviewer_id" />
+        <result property="humanConfirmed"     column="human_confirmed" />
+        <result property="humanReviewStatus"  column="human_review_status" />
+        <result property="aiContentSource"    column="ai_content_source" />
+        <result property="safetyDisclaimerAck" column="safety_disclaimer_ack" />
         <result property="createBy"           column="create_by" />
         <result property="createTime"         column="create_time" />
     </resultMap>
@@ -29,9 +41,14 @@
                result_metrics_json::text AS result_metrics_json,
                risk_grade, dynamic_alert_count, open_order_count, re_eval_recommended,
                ai_param_advice_json::text AS ai_param_advice_json,
-               ai_report_markdown, evaluator, create_by, create_time
+               ai_report_markdown, evaluator,
+               tenant_id, algorithm_version, formula_version, coefficient_version, standard_reference,
+               calculation_steps_json::text AS calculation_steps_json, operator_id, reviewer_id,
+               human_confirmed, human_review_status, ai_content_source, safety_disclaimer_ack,
+               create_by, create_time
         FROM ehs_eval_record
         <where>
+            <if test="tenantId != null and tenantId != ''">AND tenant_id = #{tenantId}</if>
             <if test="placeType != null and placeType != ''">AND place_type = #{placeType}</if>
             <if test="deptId != null">AND dept_id = #{deptId}</if>
             <if test="evalMethod != null and evalMethod != ''">AND eval_method = #{evalMethod}</if>
@@ -46,7 +63,11 @@
                result_metrics_json::text AS result_metrics_json,
                risk_grade, dynamic_alert_count, open_order_count, re_eval_recommended,
                ai_param_advice_json::text AS ai_param_advice_json,
-               ai_report_markdown, evaluator, create_by, create_time
+               ai_report_markdown, evaluator,
+               tenant_id, algorithm_version, formula_version, coefficient_version, standard_reference,
+               calculation_steps_json::text AS calculation_steps_json, operator_id, reviewer_id,
+               human_confirmed, human_review_status, ai_content_source, safety_disclaimer_ack,
+               create_by, create_time
         FROM ehs_eval_record
         WHERE eval_id = #{evalId}
     </select>
@@ -56,7 +77,11 @@
             eval_no, place_type, dept_id, area_name, hazard_id, eval_method,
             input_params_json, result_metrics_json, risk_grade,
             dynamic_alert_count, open_order_count, re_eval_recommended,
-            ai_param_advice_json, ai_report_markdown, evaluator, create_by, create_time
+            ai_param_advice_json, ai_report_markdown, evaluator,
+            tenant_id, algorithm_version, formula_version, coefficient_version, standard_reference,
+            calculation_steps_json, operator_id, reviewer_id,
+            human_confirmed, human_review_status, ai_content_source, safety_disclaimer_ack,
+            create_by, create_time
         ) VALUES (
             #{evalNo}, COALESCE(#{placeType}, 'production'), #{deptId}, #{areaName}, #{hazardId}, #{evalMethod},
             CAST(COALESCE(#{inputParamsJson}, '{}') AS jsonb),
@@ -64,7 +89,19 @@
             COALESCE(#{riskGrade}, '一般风险'),
             COALESCE(#{dynamicAlertCount}, 0), COALESCE(#{openOrderCount}, 0), COALESCE(#{reEvalRecommended}, FALSE),
             CAST(COALESCE(#{aiParamAdviceJson}, 'null') AS jsonb),
-            #{aiReportMarkdown}, COALESCE(#{evaluator}, '安全评价组'), COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
+            #{aiReportMarkdown}, COALESCE(#{evaluator}, '安全评价组'),
+            COALESCE(#{tenantId}, 'default-enterprise'),
+            COALESCE(#{algorithmVersion}, '3.0.1'),
+            COALESCE(#{formulaVersion}, '2026-v3'),
+            COALESCE(#{coefficientVersion}, 'GB-STD-v1'),
+            COALESCE(#{standardReference}, 'AQ/T-DOW / LEC / GB 18218'),
+            CAST(COALESCE(#{calculationStepsJson}, '[]') AS jsonb),
+            #{operatorId}, #{reviewerId},
+            COALESCE(#{humanConfirmed}, TRUE),
+            COALESCE(#{humanReviewStatus}, 'HUMAN_CONFIRMED'),
+            COALESCE(#{aiContentSource}, 'DETERMINISTIC_ENGINE'),
+            COALESCE(#{safetyDisclaimerAck}, TRUE),
+            COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
         )
     </insert>
 

@@ -1,7 +1,6 @@
 package com.glihub.system.service.impl;
 
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.glihub.common.constant.UserConstants;
 import com.glihub.common.exception.ServiceException;
@@ -19,11 +18,14 @@ import com.glihub.system.service.ISysPostService;
 @Service
 public class SysPostServiceImpl implements ISysPostService
 {
-    @Autowired
-    private SysPostMapper postMapper;
+    private final SysPostMapper postMapper;
+    private final SysUserPostMapper userPostMapper;
 
-    @Autowired
-    private SysUserPostMapper userPostMapper;
+    public SysPostServiceImpl(SysPostMapper postMapper, SysUserPostMapper userPostMapper)
+    {
+        this.postMapper = postMapper;
+        this.userPostMapper = userPostMapper;
+    }
 
     /**
      * 查询岗位信息集合

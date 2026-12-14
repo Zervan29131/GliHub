@@ -2,7 +2,6 @@ package com.glihub.common.utils;
 
 import java.util.Collection;
 import java.util.List;
-import com.alibaba.fastjson2.JSONArray;
 import com.glihub.common.constant.CacheConstants;
 import com.glihub.common.core.domain.entity.SysDictData;
 import com.glihub.common.core.redis.RedisCache;
@@ -39,12 +38,7 @@ public class DictUtils
      */
     public static List<SysDictData> getDictCache(String key)
     {
-        JSONArray arrayCache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
-        if (StringUtils.isNotNull(arrayCache))
-        {
-            return arrayCache.toList(SysDictData.class);
-        }
-        return null;
+        return SpringUtils.getBean(RedisCache.class).getCacheList(getCacheKey(key), SysDictData.class);
     }
 
     /**

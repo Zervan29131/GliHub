@@ -12,5 +12,10 @@
   "default_precision_cpu": "int8",
   "required_imports": ["onnxruntime", "cv2"],
   "fallback_behavior": "未选装原生 YOLOE CLIP 编码器时，自动启用双语工业 EHS 语义词典映射 + INT8 视觉定位与 VLM 复核。",
-  "entrypoint": "plugins.mod_yoloe.plugin:YoloEPlugin"
+  "entrypoint": "plugins.mod_yoloe.plugin:YoloEPlugin",
+  "software_license": "AGPL-3.0-only OR Ultralytics-Enterprise (ultralytics>=8.4)",
+  "model_license": "AGPL-3.0-only OR Ultralytics-Enterprise (YOLOE weights + CLIP prompt encoder)",
+  "commercial_status": "RESTRICTED_AGPL_OR_COMMERCIAL",
+  "requires_commercial_ack": true,
+  "license_notice": "Ultralytics YOLOE 依赖受 AGPL-3.0 / 商业双重授权约束；闭源商用需获得 Ultralytics 商业授权，否则应在 commercial-strict 模式下禁用。"
 }

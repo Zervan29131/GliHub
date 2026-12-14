@@ -290,14 +290,38 @@ def export_yolo26_models(models_dir: Path, calib_images: List[Path], imgsz: int 
         shutil.move(str(cwd_pt), str(pt_cache))
 
     variants = quantize_onnx_to_int8_and_fp16(fp32_dst, calib_images, imgsz=imgsz)
+    quant_type_map = {"fp32": "FP32", "fp16": "FP16", "int8": "INT8_QDQ"}
     for prec, p in variants.items():
         records.append(
             {
                 "model_code": f"{target_stem}.{prec}",
+                "model_version": "8.4.220",
                 "file": p.name,
                 "precision": prec,
+                "quantization_type": quant_type_map.get(prec, prec.upper()),
+                "onnx_ir_version": 8,
+                "onnx_opset": 17,
+                "input_shape": [1, 3, imgsz, imgsz],
+                "min_ort_version": "1.19.0",
+                "compatible_execution_providers": [
+                    "CPUExecutionProvider",
+                    "CoreMLExecutionProvider",
+                    "CUDAExecutionProvider",
+                    "DmlExecutionProvider",
+                    "OpenVINOExecutionProvider",
+                ],
                 "size_mb": f"{p.stat().st_size / (1024 * 1024):.2f}",
+                "size_bytes": p.stat().st_size,
                 "sha256": sha256_file(p),
+                "source_framework": "ultralytics",
+                "source_weights": f"{target_stem}.pt",
+                "software_license": "AGPL-3.0-only",
+                "weights_license": "AGPL-3.0-only OR Ultralytics-Enterprise",
+                "commercial_status": "RESTRICTED_AGPL_OR_COMMERCIAL",
+                "requires_commercial_ack": True,
+                "export_method": "ultralytics.YOLO.export(format=onnx,opset=17) + onnxruntime.quantize_static(QDQ)",
+                "calibration_dataset_license": "REVIEW_REQUIRED (BikesHelmets / Ultralytics sample images)",
+                "redistribution_notice": "ONNX export or IPC isolation does NOT remove AGPL-3.0 copyleft/network-service obligations; closed-source commercial deployment requires an Ultralytics Enterprise License.",
             }
         )
     return records
@@ -417,15 +441,39 @@ def export_yolov5_helmet_model(
             sys.path.remove(str(yolov5_dir))
 
     variants = quantize_onnx_to_int8_and_fp16(fp32_dst, calib_images, imgsz=imgsz)
+    quant_type_map = {"fp32": "FP32", "fp16": "FP16", "int8": "INT8_QDQ"}
     records: List[Dict[str, str]] = []
     for prec, p in variants.items():
         records.append(
             {
                 "model_code": f"yolov5_helmet.{prec}",
+                "model_version": "exp15-best",
                 "file": p.name,
                 "precision": prec,
+                "quantization_type": quant_type_map.get(prec, prec.upper()),
+                "onnx_ir_version": 8,
+                "onnx_opset": 17,
+                "input_shape": [1, 3, imgsz, imgsz],
+                "min_ort_version": "1.19.0",
+                "compatible_execution_providers": [
+                    "CPUExecutionProvider",
+                    "CoreMLExecutionProvider",
+                    "CUDAExecutionProvider",
+                    "DmlExecutionProvider",
+                    "OpenVINOExecutionProvider",
+                ],
                 "size_mb": f"{p.stat().st_size / (1024 * 1024):.2f}",
+                "size_bytes": p.stat().st_size,
                 "sha256": sha256_file(p),
+                "source_framework": "ultralytics/yolov5",
+                "source_weights": "yolov5target-main/runs/train/exp15/weights/best.pt",
+                "software_license": "AGPL-3.0-only / GPL-3.0",
+                "weights_license": "REVIEW_REQUIRED",
+                "commercial_status": "REVIEW_REQUIRED",
+                "requires_commercial_ack": True,
+                "export_method": "torch.onnx.export(opset=17) + onnxruntime.quantize_static(QDQ)",
+                "calibration_dataset_license": "UNKNOWN / REVIEW_REQUIRED (external hatdata & BikesHelmets)",
+                "redistribution_notice": "Derived from legacy custom best.pt checkpoint and YOLOv5 GPL/AGPL repo; weights origin and dataset licensing require legal/maintainer sign-off before commercial redistribution.",
             }
         )
     return records
@@ -457,7 +505,7 @@ def main() -> None:
 
     manifest_path = models_dir / "models_manifest.json"
     manifest_path.write_text(
-        json.dumps({"generated_by": "glihub-v3-quantizer", "models": manifest_items}, indent=2, ensure_ascii=False),
+        json.dumps({"schema_version": "3.1-p1", "generated_by": "glihub-v3-quantizer", "models": manifest_items}, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     print("\n=== Quantized Model Manifest ===")

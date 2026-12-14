@@ -3,6 +3,8 @@ package com.glihub.framework.web.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import com.glihub.common.constant.HttpStatus;
 import com.glihub.common.core.domain.AjaxResult;
 import com.glihub.common.exception.ServiceException;
@@ -26,6 +29,17 @@ public class GlobalExceptionHandler
 {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private AjaxResult tracedError(int code, String msg)
+    {
+        AjaxResult res = AjaxResult.error(code, msg);
+        String tid = MDC.get("traceId");
+        if (tid != null && !tid.isBlank())
+        {
+            res.put("traceId", tid);
+        }
+        return res;
+    }
+
     /**
      * 权限校验异常
      */
@@ -34,7 +48,7 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',权限校验失败'{}'", requestURI, e.getMessage());
-        return AjaxResult.error(HttpStatus.FORBIDDEN, "没有权限，请联系管理员授权");
+        return tracedError(HttpStatus.FORBIDDEN, "没有权限，请联系管理员授权");
     }
 
     /**
@@ -46,7 +60,7 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',不支持'{}'请求", requestURI, e.getMethod());
-        return AjaxResult.error(e.getMessage());
+        return tracedError(HttpStatus.ERROR, e.getMessage());
     }
 
     /**
@@ -57,7 +71,7 @@ public class GlobalExceptionHandler
     {
         log.error(e.getMessage(), e);
         Integer code = e.getCode();
-        return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
+        return StringUtils.isNotNull(code) ? tracedError(code, e.getMessage()) : tracedError(HttpStatus.ERROR, e.getMessage());
     }
 
     /**
@@ -68,7 +82,7 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求路径中缺少必需的路径变量'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(String.format("请求路径中缺少必需的路径变量[%s]", e.getVariableName()));
+        return tracedError(HttpStatus.BAD_REQUEST, String.format("请求路径中缺少必需的路径变量[%s]", e.getVariableName()));
     }
 
     /**
@@ -79,7 +93,19 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求参数类型不匹配'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(String.format("请求参数类型不匹配，参数[%s]要求类型为：'%s'，但输入值为：'%s'", e.getName(), e.getRequiredType().getName(), e.getValue()));
+        return tracedError(HttpStatus.BAD_REQUEST, String.format("请求参数类型不匹配，参数[%s]要求类型为：'%s'，但输入值为：'%s'", e.getName(), e.getRequiredType().getName(), e.getValue()));
+    }
+
+    /**
+     * Preserve explicit HTTP status codes thrown via ResponseStatusException (e.g. 403, 404, 409, 429)
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<AjaxResult> handleResponseStatusException(ResponseStatusException e, HttpServletRequest request)
+    {
+        int code = e.getStatusCode().value();
+        String msg = e.getReason() != null && !e.getReason().isBlank() ? e.getReason() : e.getMessage();
+        log.warn("请求地址'{}' 返回状态码 {}: {}", request.getRequestURI(), code, msg);
+        return ResponseEntity.status(e.getStatusCode()).body(tracedError(code, msg));
     }
 
     /**
@@ -90,7 +116,7 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',发生未知异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        return tracedError(HttpStatus.ERROR, e.getMessage());
     }
 
     /**
@@ -101,7 +127,7 @@ public class GlobalExceptionHandler
     {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',发生系统异常.", requestURI, e);
-        return AjaxResult.error(e.getMessage());
+        return tracedError(HttpStatus.ERROR, e.getMessage());
     }
 
     /**
@@ -112,7 +138,7 @@ public class GlobalExceptionHandler
     {
         log.error(e.getMessage(), e);
         String message = e.getAllErrors().get(0).getDefaultMessage();
-        return AjaxResult.error(message);
+        return tracedError(HttpStatus.BAD_REQUEST, message);
     }
 
     /**
@@ -123,6 +149,6 @@ public class GlobalExceptionHandler
     {
         log.error(e.getMessage(), e);
         String message = e.getBindingResult().getFieldError().getDefaultMessage();
-        return AjaxResult.error(message);
+        return tracedError(HttpStatus.BAD_REQUEST, message);
     }
 }

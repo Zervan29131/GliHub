@@ -1,12 +1,24 @@
 import { defineConfig, loadEnv } from 'vite'
+import fs from 'fs'
 import path from 'path'
 import createVitePlugins from './vite/plugins'
+
+function readAppVersion() {
+  try {
+    return fs.readFileSync(path.resolve(__dirname, '../VERSION'), 'utf-8').trim() || '3.0.1-dev'
+  } catch {
+    return '3.0.1-dev'
+  }
+}
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd())
   const { VITE_APP_ENV } = env
   return {
     base: VITE_APP_ENV === 'production' ? '/' : '/',
+    define: {
+      __GLIHUB_VERSION__: JSON.stringify(readAppVersion())
+    },
     plugins: createVitePlugins(env, command === 'build'),
     resolve: {
       alias: {

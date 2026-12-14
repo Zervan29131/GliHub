@@ -117,7 +117,7 @@
             <el-table-column prop="confidence" label="置信度" width="90" align="center" />
             <el-table-column label="像素坐标 [x1, y1, x2, y2]">
               <template #default="{ row }">
-                {{ row.bbox_xyxy.map(n => Math.round(n)).join(', ') }}
+                {{ row.bbox_xyxy.map((n: number) => Math.round(n)).join(', ') }}
               </template>
             </el-table-column>
             <el-table-column label="初筛属性" width="100" align="center">
@@ -266,31 +266,51 @@
   </div>
 </template>
 
-<script setup name="VisionWorkbench">
+<script setup lang="ts" name="VisionWorkbench">
 import { ElMessage } from 'element-plus'
 import {
-  listVisionModels,
-  listCameraPoints,
-  listBuiltInSamples,
+  convertAlertToOrder,
   detectBySample,
   detectByUpload,
-  listVisionAlerts,
-  convertAlertToOrder,
   dismissVisionAlert,
+  listBuiltInSamples,
+  listCameraPoints,
+  listVisionAlerts,
+  listVisionModels,
   resolveBackendAssetUrl
 } from '@/api/ehs'
+import type { IdLike, RiskTagType, UploadRequestOptions } from '@/types/api'
+import type {
+  CameraPointItem,
+  HazardOrderItem,
+  KbCitationItem,
+  SampleImageItem,
+  VisionAlertItem,
+  VisionAnalyzeSubResult,
+  VisionDetectResponse,
+  VisionModelItem,
+  VlmReviewResult
+} from '@/types/ehs'
 
 const router = useRouter()
 const analyzing = ref(false)
 const showPromptInput = ref(false)
 const activeSample = ref('')
 
-const models = ref([])
-const cameraPoints = ref([])
-const builtInSamples = ref([])
-const alertRows = ref([])
+const models = ref<VisionModelItem[]>([])
+const cameraPoints = ref<CameraPointItem[]>([])
+const builtInSamples = ref<SampleImageItem[]>([])
+const alertRows = ref<VisionAlertItem[]>([])
 
-const ctrl = reactive({
+const ctrl = reactive<{
+  pointId: number | null
+  deptId: number
+  placeType: string
+  modelCode: string
+  promptText: string
+  confThres: number
+  enableVlm: boolean
+}>({
   pointId: null,
   deptId: 103,
   placeType: 'production',
@@ -300,7 +320,14 @@ const ctrl = reactive({
   enableVlm: true
 })
 
-const currentOutput = reactive({
+const currentOutput = reactive<{
+  imageUrl: string
+  alert: VisionAlertItem | null
+  vision: VisionAnalyzeSubResult | null
+  vlmReview: VlmReviewResult | null
+  citedLaws: KbCitationItem[]
+  autoCreatedOrder: HazardOrderItem | null
+}>({
   imageUrl: '',
   alert: null,
   vision: null,
@@ -309,18 +336,18 @@ const currentOutput = reactive({
   autoCreatedOrder: null
 })
 
-function resolveUrl(u) {
+function resolveUrl(u?: string | null): string {
   return resolveBackendAssetUrl(u)
 }
 
-function severityTag(sev) {
+function severityTag(sev?: string): RiskTagType {
   if (sev === 'CRITICAL' || sev === 'HIGH') return 'danger'
   if (sev === 'MEDIUM') return 'warning'
   return 'success'
 }
 
-function onPointChange(ptId) {
-  const found = cameraPoints.value.find(p => p.pointId === ptId)
+function onPointChange(ptId: number) {
+  const found = cameraPoints.value.find((p) => p.pointId === ptId)
   if (found) {
     ctrl.deptId = found.deptId
     ctrl.placeType = found.placeType
@@ -330,7 +357,7 @@ function onPointChange(ptId) {
   }
 }
 
-function bindDetectionResponse(data) {
+function bindDetectionResponse(data: VisionDetectResponse) {
   currentOutput.alert = data.alert
   currentOutput.vision = data.vision
   currentOutput.vlmReview = data.vlmReview
@@ -340,7 +367,7 @@ function bindDetectionResponse(data) {
   loadAlertList()
 }
 
-function runSampleDetect(sp) {
+function runSampleDetect(sp: SampleImageItem) {
   activeSample.value = sp.relPath
   ctrl.placeType = sp.placeType || ctrl.placeType
   analyzing.value = true
@@ -354,7 +381,7 @@ function runSampleDetect(sp) {
     confThres: ctrl.confThres,
     enableVlm: ctrl.enableVlm
   })
-    .then(res => {
+    .then((res) => {
       if (res && res.data) {
         bindDetectionResponse(res.data)
         ElMessage.success('视觉检测与 VLM 复核完成')
@@ -365,20 +392,20 @@ function runSampleDetect(sp) {
     })
 }
 
-function handleCustomUpload(options) {
+function handleCustomUpload(options: UploadRequestOptions) {
   const fd = new FormData()
   fd.append('file', options.file)
-  if (ctrl.pointId) fd.append('pointId', ctrl.pointId)
-  if (ctrl.deptId) fd.append('deptId', ctrl.deptId)
+  if (ctrl.pointId) fd.append('pointId', String(ctrl.pointId))
+  if (ctrl.deptId) fd.append('deptId', String(ctrl.deptId))
   fd.append('placeType', ctrl.placeType)
   fd.append('modelCode', ctrl.modelCode)
   if (ctrl.promptText) fd.append('promptText', ctrl.promptText)
-  fd.append('confThres', ctrl.confThres)
-  fd.append('enableVlm', ctrl.enableVlm)
+  fd.append('confThres', String(ctrl.confThres))
+  fd.append('enableVlm', String(ctrl.enableVlm))
 
   analyzing.value = true
   detectByUpload(fd)
-    .then(res => {
+    .then((res) => {
       if (res && res.data) {
         bindDetectionResponse(res.data)
         ElMessage.success('上传图像研判完成')
@@ -389,17 +416,17 @@ function handleCustomUpload(options) {
     })
 }
 
-function manualCreateOrder(alertId) {
-  convertAlertToOrder(alertId).then(res => {
+function manualCreateOrder(alertId: IdLike) {
+  convertAlertToOrder(alertId).then((res) => {
     ElMessage.success(`已生成隐患治理工单：${res.data?.orderNo || ''}`)
     if (currentOutput.alert && currentOutput.alert.alertId === alertId) {
-      currentOutput.autoCreatedOrder = res.data
+      currentOutput.autoCreatedOrder = res.data || null
     }
     loadAlertList()
   })
 }
 
-function handleDismiss(alertId) {
+function handleDismiss(alertId: IdLike) {
   dismissVisionAlert(alertId).then(() => {
     ElMessage.info('已标记为误报忽略')
     loadAlertList()
@@ -407,22 +434,22 @@ function handleDismiss(alertId) {
 }
 
 function loadAlertList() {
-  listVisionAlerts({ pageNum: 1, pageSize: 10 }).then(res => {
+  listVisionAlerts({ pageNum: 1, pageSize: 10 }).then((res) => {
     alertRows.value = res.rows || []
   })
 }
 
 onMounted(() => {
-  listVisionModels().then(res => {
+  listVisionModels().then((res) => {
     models.value = res.data || []
   })
-  listCameraPoints().then(res => {
+  listCameraPoints().then((res) => {
     cameraPoints.value = res.data || []
     if (cameraPoints.value.length) {
       ctrl.pointId = cameraPoints.value[0].pointId
     }
   })
-  listBuiltInSamples().then(res => {
+  listBuiltInSamples().then((res) => {
     builtInSamples.value = res.data || []
   })
   loadAlertList()

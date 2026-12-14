@@ -1,11 +1,15 @@
 package com.glihub.web.controller.ehs;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.glihub.common.config.GliHubConfig;
@@ -14,24 +18,22 @@ import com.glihub.common.core.controller.BaseController;
 import com.glihub.common.core.domain.AjaxResult;
 import com.glihub.common.core.page.TableDataInfo;
 import com.glihub.common.utils.file.FileUploadUtils;
-import com.glihub.ehs.client.AiServiceClient;
 import com.glihub.ehs.domain.EhsCameraPoint;
 import com.glihub.ehs.domain.EhsHazardOrder;
 import com.glihub.ehs.domain.EhsVisionAlert;
 import com.glihub.ehs.domain.EhsVisionModel;
-import com.glihub.ehs.mapper.EhsVisionMapper;
 import com.glihub.ehs.service.EhsClosedLoopService;
 
 @RestController
 @RequestMapping("/ehs")
 public class EhsVisionController extends BaseController
 {
-    @Autowired
-    private EhsClosedLoopService closedLoopService;
-    @Autowired
-    private EhsVisionMapper visionMapper;
-    @Autowired
-    private AiServiceClient aiClient;
+    private final EhsClosedLoopService closedLoopService;
+
+    public EhsVisionController(EhsClosedLoopService closedLoopService)
+    {
+        this.closedLoopService = closedLoopService;
+    }
 
     @GetMapping("/dashboard/overview")
     public AjaxResult dashboardOverview()
@@ -48,42 +50,25 @@ public class EhsVisionController extends BaseController
     @PostMapping("/vision/models")
     public AjaxResult saveNewModel(@RequestBody EhsVisionModel model)
     {
-        model.setCreateBy(getUsername());
-        if (Boolean.TRUE.equals(model.getIsDefault()))
-        {
-            visionMapper.clearDefaultModels();
-        }
-        visionMapper.insertModel(model);
-        if ("yolov5_local".equals(model.getAdapterType()) && model.getWeightsPath() != null)
-        {
-            Map<String, Object> reg = new HashMap<>();
-            reg.put("model_code", model.getModelCode());
-            reg.put("weights_path", model.getWeightsPath());
-            aiClient.postJsonWithFallback("/api/v1/vision/register", reg, new com.alibaba.fastjson2.JSONObject());
-        }
-        return success(model);
+        return success(closedLoopService.saveVisionModel(model, getUsername()));
     }
 
     @PutMapping("/vision/models")
     public AjaxResult editModel(@RequestBody EhsVisionModel model)
     {
-        if (Boolean.TRUE.equals(model.getIsDefault()))
-        {
-            visionMapper.clearDefaultModels();
-        }
-        return toAjax(visionMapper.updateModel(model));
+        return toAjax(closedLoopService.editVisionModel(model));
     }
 
     @DeleteMapping("/vision/models/{modelId}")
     public AjaxResult removeModel(@PathVariable Long modelId)
     {
-        return toAjax(visionMapper.deleteModelById(modelId));
+        return toAjax(closedLoopService.deleteVisionModelById(modelId));
     }
 
     @GetMapping("/vision/points")
     public AjaxResult listPoints(EhsCameraPoint query)
     {
-        return success(visionMapper.selectCameraPointList(query));
+        return success(closedLoopService.selectCameraPointList(query));
     }
 
     @GetMapping("/vision/samples")
@@ -136,7 +121,7 @@ public class EhsVisionController extends BaseController
         {
             return error("非法样本路径");
         }
-        File sampleFile = new File(GliHubConfig.getSampleImageDir(), sampleRel).getAbsoluteFile();
+        File sampleFile = GliHubConfig.resolveSampleImageFile(sampleRel);
         if (!sampleFile.exists())
         {
             return error("样本图像不存在: " + sampleRel);
@@ -167,7 +152,7 @@ public class EhsVisionController extends BaseController
     public TableDataInfo listAlerts(EhsVisionAlert query)
     {
         startPage();
-        List<EhsVisionAlert> list = visionMapper.selectAlertList(query);
+        List<EhsVisionAlert> list = closedLoopService.selectAlertList(query);
         return getDataTable(list);
     }
 
@@ -181,10 +166,33 @@ public class EhsVisionController extends BaseController
     @PutMapping("/vision/alerts/{alertId}/dismiss")
     public AjaxResult dismissAlert(@PathVariable Long alertId)
     {
-        EhsVisionAlert upd = new EhsVisionAlert();
-        upd.setAlertId(alertId);
-        upd.setHandleStatus("DISMISSED");
-        return toAjax(visionMapper.updateAlertStatus(upd));
+        return toAjax(closedLoopService.dismissVisionAlert(alertId));
+    }
+
+    @PutMapping("/vision/alerts/{alertId}/review")
+    public AjaxResult reviewAlert(@PathVariable Long alertId, @RequestBody Map<String, Object> body)
+    {
+        String reviewConclusion = body.get("humanReviewConclusion") != null
+                ? String.valueOf(body.get("humanReviewConclusion")) : "HUMAN_CONFIRMED";
+        String finalConclusion = body.get("finalConclusion") != null
+                ? String.valueOf(body.get("finalConclusion")) : reviewConclusion;
+        String handleStatus = body.get("handleStatus") != null
+                ? String.valueOf(body.get("handleStatus")) : null;
+        return success(closedLoopService.reviewVisionAlert(alertId, reviewConclusion, finalConclusion, handleStatus));
+    }
+
+    @GetMapping("/vision/alerts/{alertId}/evidence")
+    public ResponseEntity<Resource> downloadVerifiedEvidence(@PathVariable Long alertId) throws Exception
+    {
+        Map<String, Object> res = closedLoopService.verifyAndLoadAlertEvidence(alertId);
+        Path p = (Path) res.get("path");
+        String sha256 = String.valueOf(res.get("sha256"));
+        String contentType = Files.probeContentType(p);
+        MediaType mediaType = contentType != null ? MediaType.parseMediaType(contentType) : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok()
+                .header("X-Evidence-Sha256", sha256)
+                .contentType(mediaType)
+                .body(new FileSystemResource(p.toFile()));
     }
 
     private String getUsernameSafe()

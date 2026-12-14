@@ -1,7 +1,6 @@
 package com.glihub.web.controller.system;
 
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,8 +28,12 @@ import com.glihub.system.service.ISysNoticeService;
 @RequestMapping("/system/notice")
 public class SysNoticeController extends BaseController
 {
-    @Autowired
-    private ISysNoticeService noticeService;
+    private final ISysNoticeService noticeService;
+
+    public SysNoticeController(ISysNoticeService noticeService)
+    {
+        this.noticeService = noticeService;
+    }
 
     /**
      * 获取通知公告列表

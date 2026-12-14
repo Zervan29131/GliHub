@@ -12,5 +12,10 @@
   "default_precision_cpu": "q4_k_m",
   "required_imports": ["httpx"],
   "fallback_behavior": "未连接 VLM 端点或停用插件时，自动切换至内置「工业 EHS 确定性违章定级规则器」保障工单闭环。",
-  "entrypoint": "plugins.mod_vlm.plugin:VlmReviewPlugin"
+  "entrypoint": "plugins.mod_vlm.plugin:VlmReviewPlugin",
+  "software_license": "BSD-3-Clause (httpx client) + Ollama (MIT, optional local runtime)",
+  "model_license": "Model-dependent: Qwen3-VL-4B (Apache-2.0); InternVL3 / 72B+ variants (VERIFY_MODEL_CARD); GGUF quantizers (verify redistribution notice)",
+  "commercial_status": "VERIFY_MODEL_CARD",
+  "requires_commercial_ack": false,
+  "license_notice": "本插件仅通过 OpenAI 兼容 HTTP 协议对接本地 Ollama/llama.cpp 或远端 API；若自行分发或商用 GGUF 权重，需核实具体模型量级与上游 Model Card 许可证（如 Qwen2.5/3 系列不同尺寸可能差异）。"
 }
