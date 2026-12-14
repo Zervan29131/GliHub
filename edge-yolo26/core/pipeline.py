@@ -4,8 +4,10 @@ import asyncio
 import base64
 import collections
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import time
+import uuid
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import cv2
@@ -15,8 +17,9 @@ import psutil
 from core.config_loader import ChannelConfig, ConfigManager
 from core.precision_runtime import OnnxYoloEngine
 from core.roi_filter import couple_person_and_helmet, filter_detections_by_roi, normalize_polygon
+from core.stream_reader import CameraWorkerPool
 from sync.cloud_client import CloudSyncClient
-from sync.offline_queue import OfflineAlertQueue
+from sync.offline_queue import OfflineAlertQueue, OutboxCapacityError
 from sync.ota_updater import OtaModelUpdater
 
 SKELETON_EDGES = [
@@ -103,6 +106,9 @@ class EdgePipelineService:
         primary_path = cfg_mgr.resolve_path(cfg.primary_model_path)
         helmet_path = cfg_mgr.resolve_path(cfg.ppe_helmet_model_path)
 
+        self._enforce_model_compliance(cfg, primary_path)
+        self._enforce_model_compliance(cfg, helmet_path)
+
         self.primary_engine = OnnxYoloEngine(
             model_path=primary_path,
             precision_mode=cfg.precision_mode,
@@ -122,20 +128,42 @@ class EdgePipelineService:
         self.queue = OfflineAlertQueue(
             db_path=cfg_mgr.resolve_path(cfg.sqlite_path),
             max_records=cfg.max_queue_records,
+            min_free_disk_mb=cfg.min_free_disk_mb,
         )
         self.cloud = CloudSyncClient(cfg_mgr)
         self.ota = OtaModelUpdater(
             models_dir=cfg_mgr.resolve_path(cfg.models_dir),
             engine=self.primary_engine,
-            edge_token=cfg.edge_token,
+            cfg=cfg,
         )
 
         self._silence_tracker: Dict[str, float] = {}
         self._latency_window: Deque[float] = collections.deque(maxlen=60)
         self._fps_window: Deque[float] = collections.deque(maxlen=60)
         self._process = psutil.Process()
+        self.stream_pool = CameraWorkerPool()
         self._bg_tasks: List[asyncio.Task] = []
         self._stop_event = asyncio.Event()
+
+    def _enforce_model_compliance(self, cfg: Any, model_path: Path) -> None:
+        if cfg.compliance_mode.strip().lower() != "commercial-strict" or cfg.restricted_license_ack:
+            return
+        manifest_file = self.cfg_mgr.resolve_path(cfg.models_dir) / "models_manifest.json"
+        if not manifest_file.exists():
+            return
+        try:
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            for item in data.get("models", []):
+                if item.get("file") == model_path.name and item.get("requires_commercial_ack"):
+                    raise PermissionError(
+                        f"commercial-strict compliance blocked model `{model_path.name}` "
+                        f"({item.get('commercial_status')}: {item.get('weights_license')}). "
+                        "Set EDGE_RESTRICTED_LICENSE_ACK=true after commercial licensing."
+                    )
+        except PermissionError:
+            raise
+        except Exception:
+            pass
 
     def process_frame(
         self,
@@ -183,6 +211,7 @@ class EdgePipelineService:
         thumb_b64 = encode_jpg_b64(annotated, max_side=640, quality=80)
 
         queued_uuid: Optional[str] = None
+        outbox_fault: Optional[str] = None
         target_events = violations if violations else (roi_dets if force_enqueue else [])
         if enqueue_alert and target_events:
             dedup_key = f"{ch.channel_code}:{target_events[0].get('class_name', 'event')}"
@@ -201,18 +230,25 @@ class EdgePipelineService:
                 if self.helmet_engine and self.helmet_engine.session is not None and task_type == "detect":
                     model_label = f"{model_label}+{self.helmet_engine.model_path.name}"
 
-                queued_uuid = self.queue.enqueue(
-                    channel_code=ch.channel_code,
-                    dept_id=ch.dept_id,
-                    place_type=ch.place_type,
-                    hazard_id=ch.hazard_id,
-                    task_type=task_type,
-                    model_name=model_label,
-                    captured_at=captured_iso,
-                    detections=target_events,
-                    crop_b64=crop_b64,
-                    thumb_b64=thumb_b64,
-                )
+                event_id = f"evt-{self.cfg_mgr.config.node_code}-{ch.channel_code}-{uuid.uuid4().hex[:16]}"
+                try:
+                    queued_uuid = self.queue.enqueue(
+                        channel_code=ch.channel_code,
+                        dept_id=ch.dept_id,
+                        place_type=ch.place_type,
+                        hazard_id=ch.hazard_id,
+                        task_type=task_type,
+                        model_name=model_label,
+                        captured_at=captured_iso,
+                        occurred_at=captured_iso,
+                        detections=target_events,
+                        crop_b64=crop_b64,
+                        thumb_b64=thumb_b64,
+                        event_id=event_id,
+                        severity="HIGH" if violations else "MEDIUM",
+                    )
+                except OutboxCapacityError as exc:
+                    outbox_fault = f"{exc.fault_state}: {exc}"
 
         return {
             "channel_code": ch.channel_code,
@@ -224,6 +260,7 @@ class EdgePipelineService:
             "violations_count": len(violations),
             "roi_filtered_out": roi_dropped,
             "queued_alert_uuid": queued_uuid,
+            "outbox_fault_status": outbox_fault or self.queue.fault_state,
             "annotated_b64": thumb_b64,
         }
 
@@ -232,22 +269,38 @@ class EdgePipelineService:
             limit=self.cfg_mgr.config.batch_upload_size, ignore_backoff=force
         )
         if not batch:
-            return {"uploaded": 0, "pending": self.queue.stats()["pending"], "center_online": self.cloud.center_online}
+            q_st = self.queue.stats()
+            return {"uploaded": 0, "pending": q_st["pending"], "center_online": self.cloud.center_online, "fault_state": q_st["fault_state"]}
 
-        ok, accepted_uuids, err = await self.cloud.upload_alerts_batch(batch)
+        res = await self.cloud.upload_alerts_batch(batch)
+        ok, accepted_ids, err = res[:3]
+        perm_rejected: List[str] = res[3] if len(res) > 3 else []
+        ack_time: Optional[str] = res[4] if len(res) > 4 else None
+
         if ok:
-            synced_cnt = self.queue.mark_synced(accepted_uuids)
+            synced_cnt = self.queue.mark_acked(accepted_ids, ack_server_time=ack_time)
+            if perm_rejected:
+                self.queue.mark_dead_letter(perm_rejected, err or "Permanent center validation rejection")
+            accepted_set = set(accepted_ids) | set(perm_rejected)
+            retry_ids = [it["eventId"] for it in batch if it["eventId"] not in accepted_set and it["alertUuid"] not in accepted_set]
+            if retry_ids:
+                self.queue.mark_retry(retry_ids, err or "Partial server confirmation missing")
+            q_st = self.queue.stats()
             return {
                 "uploaded": synced_cnt,
-                "pending": self.queue.stats()["pending"],
+                "dead_lettered": len(perm_rejected),
+                "pending": q_st["pending"],
                 "center_online": True,
+                "fault_state": q_st["fault_state"],
             }
-        self.queue.mark_retry([item["alertUuid"] for item in batch], err)
+        self.queue.mark_retry([item["eventId"] for item in batch], err)
+        q_st = self.queue.stats()
         return {
             "uploaded": 0,
-            "pending": self.queue.stats()["pending"],
+            "pending": q_st["pending"],
             "center_online": False,
             "error": err,
+            "fault_state": q_st["fault_state"],
         }
 
     def health_snapshot(self) -> Dict[str, Any]:
@@ -257,7 +310,7 @@ class EdgePipelineService:
         q_stats = self.queue.stats()
         rt = self.primary_engine.runtime_info()
         return {
-            "status": "UP",
+            "status": "UP" if q_stats["fault_state"] == "NORMAL" else "DEGRADED",
             "service": "glihub-edge-yolo26",
             "version": "3.0.0",
             "node_code": self.cfg_mgr.config.node_code,
@@ -266,6 +319,9 @@ class EdgePipelineService:
             "center_online": self.cloud.center_online,
             "center_url": self.cfg_mgr.config.center_base_url,
             "last_sync_error": self.cloud.last_sync_error,
+            "outbox_fault_status": q_stats["fault_state"],
+            "outbox_fault_detail": q_stats["fault_detail"],
+            "camera_streams": self.stream_pool.summary(),
             "metrics": {
                 "rss_memory_mb": rss_mb,
                 "cpu_percent": round(psutil.cpu_percent(interval=None), 1),
@@ -277,14 +333,20 @@ class EdgePipelineService:
             "ppe_model_file": self.helmet_engine.model_path.name if (self.helmet_engine and self.helmet_engine.session) else None,
             "outbox": {
                 "pending": q_stats["pending"],
+                "retrying": q_stats["retrying"],
                 "synced": q_stats["synced"],
+                "acked": q_stats["acked"],
+                "dead_letter": q_stats["dead_letter"],
                 "total": q_stats["total"],
                 "max_records": q_stats["max_records"],
+                "fault_state": q_stats["fault_state"],
+                "free_disk_mb": q_stats["free_disk_mb"],
             },
         }
 
     async def start_background_loops(self) -> None:
         self._stop_event.clear()
+        self.stream_pool.sync_channels(self.cfg_mgr.config.channels)
         await self.cloud.register(self.primary_engine.runtime_info())
         self._bg_tasks = [
             asyncio.create_task(self._heartbeat_loop()),
@@ -293,6 +355,7 @@ class EdgePipelineService:
 
     async def stop_background_loops(self) -> None:
         self._stop_event.set()
+        self.stream_pool.stop_all()
         for t in self._bg_tasks:
             t.cancel()
         self._bg_tasks.clear()
@@ -307,6 +370,7 @@ class EdgePipelineService:
                     "cpuPercent": snap["metrics"]["cpu_percent"],
                     "memMb": snap["metrics"]["rss_memory_mb"],
                     "queuePendingCount": snap["outbox"]["pending"],
+                    "outboxFaultStatus": snap["outbox_fault_status"],
                     "activeModelCode": snap["runtime"]["model_file"],
                     "activeModelSha256": snap["runtime"]["model_sha256"],
                     "configVersion": snap["config_version"],
@@ -321,10 +385,20 @@ class EdgePipelineService:
                 ota_cmd = resp.get("otaCommand")
                 if isinstance(ota_cmd, dict) and ota_cmd.get("downloadUrl") and ota_cmd.get("targetModelFile"):
                     try:
+                        manifest = ota_cmd.get("manifest") or {
+                            "file": ota_cmd.get("targetModelFile"),
+                            "sha256": ota_cmd.get("sha256Hex"),
+                            "model_version": ota_cmd.get("modelVersion"),
+                            "version_seq": ota_cmd.get("versionSeq"),
+                            "size_bytes": ota_cmd.get("sizeBytes"),
+                            "signature_alg": ota_cmd.get("signatureAlg"),
+                            "signature_b64": ota_cmd.get("signatureB64"),
+                            "key_id": ota_cmd.get("keyId"),
+                        }
                         await self.ota.apply_ota(
                             download_url=ota_cmd["downloadUrl"],
                             target_filename=ota_cmd["targetModelFile"],
-                            expected_sha256=ota_cmd.get("sha256Hex"),
+                            manifest=manifest,
                         )
                     except Exception:
                         pass

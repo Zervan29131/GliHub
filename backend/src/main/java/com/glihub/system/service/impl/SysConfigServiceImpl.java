@@ -2,8 +2,7 @@ package com.glihub.system.service.impl;
 
 import java.util.Collection;
 import java.util.List;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Service;
 import com.glihub.common.annotation.DataSource;
 import com.glihub.common.constant.CacheConstants;
@@ -23,19 +22,22 @@ import com.glihub.system.service.ISysConfigService;
  * @author glihub
  */
 @Service
-public class SysConfigServiceImpl implements ISysConfigService
+public class SysConfigServiceImpl implements ISysConfigService, SmartInitializingSingleton
 {
-    @Autowired
-    private SysConfigMapper configMapper;
+    private final SysConfigMapper configMapper;
+    private final RedisCache redisCache;
 
-    @Autowired
-    private RedisCache redisCache;
+    public SysConfigServiceImpl(SysConfigMapper configMapper, RedisCache redisCache)
+    {
+        this.configMapper = configMapper;
+        this.redisCache = redisCache;
+    }
 
     /**
-     * 项目启动时，初始化参数到缓存
+     * 所有单例 Bean 就绪后初始化参数到缓存
      */
-    @PostConstruct
-    public void init()
+    @Override
+    public void afterSingletonsInstantiated()
     {
         loadingConfigCache();
     }

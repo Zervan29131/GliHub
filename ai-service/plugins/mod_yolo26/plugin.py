@@ -8,29 +8,32 @@ import cv2
 from adapters.base import DetectionBox, VisionInferenceOutput, render_detections, translate_label
 from config import settings
 from core.plugin_registry import BaseAiPlugin
-from core.precision import LowPrecisionOnnxRunner, precision_manager
+from core.precision import precision_manager
+from core.unified_runtime import unified_runtime
 
 
 class Yolo26Plugin(BaseAiPlugin):
     """
     Plugin 2 (`mod-yolo26`):
-    Ultralytics YOLO26 native end-to-end no-NMS ONNX INT8 / FP16 detector.
+    Ultralytics YOLO26 native end-to-end no-NMS ONNX INT8 / FP16 detector via shared UnifiedInferenceRuntime.
     """
 
     def __init__(self, manifest: Dict[str, Any]) -> None:
         super().__init__(manifest)
-        self._runner: Optional[LowPrecisionOnnxRunner] = None
-        self._helmet_aux: Optional[LowPrecisionOnnxRunner] = None
+        self._runner = None
+        self._helmet_aux = None
 
     def _ensure_loaded(self) -> None:
         if self._runner is None:
             m_path = precision_manager.resolve_onnx_model_file("yolo26n")
             if m_path and m_path.exists():
-                self._runner = LowPrecisionOnnxRunner(m_path)
+                self._runner = unified_runtime.acquire_runner(m_path, plugin_id=self.plugin_id)
         if self._helmet_aux is None:
             h_path = precision_manager.resolve_onnx_model_file("yolov5_helmet")
             if h_path and h_path.exists():
-                self._helmet_aux = LowPrecisionOnnxRunner(h_path, default_names={0: "With Helmet"})
+                self._helmet_aux = unified_runtime.acquire_runner(
+                    h_path, plugin_id=self.plugin_id, default_names={0: "With Helmet"}
+                )
 
     def check_readiness(self) -> tuple[bool, str]:
         m_path = precision_manager.resolve_onnx_model_file("yolo26n")
@@ -129,4 +132,8 @@ class Yolo26Plugin(BaseAiPlugin):
             has_violation=any(b.is_violation for b in boxes),
             precision="int8" if ".int8." in self._runner.model_path.name else "fp16",
             plugin_id=self.plugin_id,
+            model_version=self._runner.model_version,
+            model_sha256=self._runner.model_sha256,
+            quantization_type=self._runner.quantization_type,
+            inference_backend=self._runner.active_provider,
         )

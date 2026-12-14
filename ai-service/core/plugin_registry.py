@@ -82,11 +82,20 @@ class PluginRegistry:
                 missing.append(mod_name)
         return len(missing) == 0, missing
 
+    def is_license_blocked(self, mf: Dict[str, Any]) -> bool:
+        return (
+            settings.compliance_mode.strip().lower() == "commercial-strict"
+            and bool(mf.get("requires_commercial_ack", False))
+            and not settings.restricted_model_license_ack
+        )
+
     def is_enabled(self, plugin_id: str) -> bool:
         if settings.disable_all_plugins:
             return False
         mf = self._manifests.get(plugin_id)
         if not mf:
+            return False
+        if self.is_license_blocked(mf):
             return False
         ov = self._state_overrides.get(plugin_id, {})
         if "enabled" in ov:
@@ -123,6 +132,12 @@ class PluginRegistry:
         if not imports_ok:
             status = "NOT_INSTALLED"
             reason = f"未安装依赖 ({', '.join(missing_pkgs)})，可执行 `uv sync --extra {mf.get('uv_extra', '')}` 选装"
+        elif self.is_license_blocked(mf):
+            status = "LICENSE_RESTRICTED"
+            reason = (
+                f"commercial-strict 模式下受限许可插件已锁定（{mf.get('commercial_status', 'REVIEW_REQUIRED')}："
+                f"{mf.get('software_license', 'AGPL/UNKNOWN')}），需维护者确认授权并设置 RESTRICTED_MODEL_LICENSE_ACK=true"
+            )
         elif requires_gpu and not gpu_ok:
             status = "GPU_REQUIRED"
             reason = "当前为无独显低功耗环境 (cpu-int8/local-q4)，该高精度 Transformer 插件需 GPU (`gpu-pro` 档) 解锁"
@@ -158,6 +173,11 @@ class PluginRegistry:
             "fallback_behavior": mf.get("fallback_behavior", ""),
             "provider_endpoint": ov.get("provider_endpoint", ""),
             "provider_model": ov.get("provider_model", ""),
+            "software_license": mf.get("software_license", "UNKNOWN"),
+            "model_license": mf.get("model_license", "UNKNOWN"),
+            "commercial_status": mf.get("commercial_status", "REVIEW_REQUIRED"),
+            "requires_commercial_ack": bool(mf.get("requires_commercial_ack", False)),
+            "license_notice": mf.get("license_notice", ""),
             "runtime": extra_detail,
         }
 
@@ -208,6 +228,12 @@ class PluginRegistry:
     ) -> Dict[str, Any]:
         if plugin_id not in self._manifests:
             raise KeyError(f"Unknown plugin_id: {plugin_id}")
+        mf = self._manifests[plugin_id]
+        if enabled is True and self.is_license_blocked(mf):
+            raise PermissionError(
+                f"Cannot enable `{plugin_id}` in commercial-strict mode without RESTRICTED_MODEL_LICENSE_ACK=true "
+                f"({mf.get('commercial_status')}: {mf.get('software_license')})"
+            )
         with self._lock:
             cur = dict(self._state_overrides.get(plugin_id, {}))
             if enabled is not None:
@@ -219,9 +245,15 @@ class PluginRegistry:
             if provider_model is not None:
                 cur["provider_model"] = provider_model
             self._state_overrides[plugin_id] = cur
-            # Drop cached instance if disabled or precision changed so memory is freed / reloaded
+            # Drop cached instance and unload shared ORT sessions if disabled or precision changed
             if enabled is False or preferred_precision:
                 self._instances.pop(plugin_id, None)
+                try:
+                    from core.unified_runtime import unified_runtime
+
+                    unified_runtime.unload_plugin(plugin_id)
+                except Exception:
+                    pass
             self._save_state_file()
         return self.get_plugin_status(plugin_id)
 

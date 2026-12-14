@@ -4,11 +4,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.glihub.common.annotation.RepeatSubmit;
+import com.glihub.common.utils.json.JsonUtils;
 import com.glihub.common.constant.CacheConstants;
 import com.glihub.common.core.redis.RedisCache;
 import com.glihub.common.filter.RepeatedlyRequestWrapper;
@@ -29,12 +28,16 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
 
     public final String REPEAT_TIME = "repeatTime";
 
-    // 令牌自定义标识
-    @Value("${token.header}")
-    private String header;
+    private final String header;
+    private final RedisCache redisCache;
 
-    @Autowired
-    private RedisCache redisCache;
+    public SameUrlDataInterceptor(
+            @Value("${token.header:Authorization}") String header,
+            RedisCache redisCache)
+    {
+        this.header = header;
+        this.redisCache = redisCache;
+    }
 
     @SuppressWarnings("unchecked")
     @Override
@@ -50,7 +53,7 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
         // body参数为空，获取Parameter的数据
         if (StringUtils.isEmpty(nowParams))
         {
-            nowParams = JSON.toJSONString(request.getParameterMap());
+            nowParams = JsonUtils.toJsonString(request.getParameterMap());
         }
         Map<String, Object> nowDataMap = new HashMap<String, Object>();
         nowDataMap.put(REPEAT_PARAMS, nowParams);
@@ -99,8 +102,8 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
      */
     private boolean compareTime(Map<String, Object> nowMap, Map<String, Object> preMap, int interval)
     {
-        long time1 = (Long) nowMap.get(REPEAT_TIME);
-        long time2 = (Long) preMap.get(REPEAT_TIME);
+        long time1 = ((Number) nowMap.get(REPEAT_TIME)).longValue();
+        long time2 = ((Number) preMap.get(REPEAT_TIME)).longValue();
         if ((time1 - time2) < interval)
         {
             return true;

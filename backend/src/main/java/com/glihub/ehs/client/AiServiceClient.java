@@ -1,46 +1,77 @@
 package com.glihub.ehs.client;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import org.springframework.web.client.RestClient;
 import com.glihub.common.config.GliHubConfig;
+import com.glihub.common.utils.json.JsonMap;
+import com.glihub.common.utils.json.JsonUtils;
+import com.glihub.ehs.resilience.AiCallResilienceGuard;
 import com.glihub.system.service.ISysConfigService;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * FastAPI ai-service 编排网关客户端（内置连接探活与离线熔断降级机制）
+ * FastAPI ai-service 编排网关客户端（Spring RestClient + 复用 JDK HttpClient + 限流/熔断/舱壁隔离/链路追踪透传）
  */
 @Component
 public class AiServiceClient
 {
     private static final Logger log = LoggerFactory.getLogger(AiServiceClient.class);
 
-    @Autowired
-    private ISysConfigService sysConfigService;
+    private final ISysConfigService sysConfigService;
+    private final AiCallResilienceGuard resilienceGuard;
+    private final HttpClient httpClient;
+    private final RestClient healthRestClient;
+    private final RestClient shortGetRestClient;
+    private final RestClient postRestClient;
 
-    private RestTemplate buildTemplate(int readTimeoutMs)
+    public AiServiceClient(ISysConfigService sysConfigService, GliHubConfig gliHubConfig,
+            AiCallResilienceGuard resilienceGuard)
     {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(2500);
-        factory.setReadTimeout(readTimeoutMs);
-        return new RestTemplate(factory);
+        this.sysConfigService = sysConfigService;
+        this.resilienceGuard = resilienceGuard;
+        Objects.requireNonNull(gliHubConfig, "gliHubConfig");
+        this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofMillis(2500))
+                .build();
+        this.healthRestClient = createRestClient(3000);
+        this.shortGetRestClient = createRestClient(5000);
+        this.postRestClient = createRestClient(Math.max(1000, GliHubConfig.getAiTimeoutMs()));
+    }
+
+    private RestClient createRestClient(int readTimeoutMs)
+    {
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .build();
+    }
+
+    private String currentTraceId()
+    {
+        String tid = MDC.get("traceId");
+        return tid != null && !tid.isBlank() ? tid : "";
+    }
+
+    public AiCallResilienceGuard getResilienceGuard()
+    {
+        return resilienceGuard;
     }
 
     public boolean isAiEnabled()
@@ -49,137 +80,166 @@ public class AiServiceClient
         return flag == null || !"false".equalsIgnoreCase(flag.trim());
     }
 
-    public JSONObject fetchHealth()
+    public JsonMap fetchHealth()
     {
         if (!isAiEnabled())
         {
-            JSONObject disabled = new JSONObject();
+            JsonMap disabled = new JsonMap();
             disabled.put("status", "disabled");
             disabled.put("message", "已通过系统参数 ehs.ai.enabled=false 关闭协同服务");
             return disabled;
         }
-        try
-        {
+        return resilienceGuard.executeIdempotentGet(() -> {
             String url = GliHubConfig.getAiServiceUrl() + "/api/v1/health";
-            String body = buildTemplate(3000).getForObject(url, String.class);
-            return JSON.parseObject(body);
-        }
-        catch (Exception ex)
-        {
-            JSONObject down = new JSONObject();
+            String body = healthRestClient.get()
+                    .uri(url)
+                    .header("X-Request-Id", currentTraceId())
+                    .retrieve()
+                    .body(String.class);
+            JsonMap obj = JsonUtils.parseObject(body);
+            if (obj == null)
+            {
+                throw new IllegalStateException("Empty AI health response");
+            }
+            return obj;
+        }, () -> {
+            JsonMap down = new JsonMap();
             down.put("status", "degraded");
-            down.put("message", "AI 微服务离线，已自动切换至本地确定性规则模式: " + ex.getMessage());
+            down.put("breakerState", resilienceGuard.getState().name());
+            down.put("message", "AI 微服务离线或处于熔断保护，已自动切换至本地确定性规则模式");
             return down;
-        }
+        });
     }
 
-    public JSONObject getJsonWithFallback(String apiPath, JSONObject fallback)
+    public JsonMap getJsonWithFallback(String apiPath, JsonMap fallback)
     {
         if (!isAiEnabled())
         {
             return fallback;
         }
-        try
-        {
+        return resilienceGuard.executeIdempotentGet(() -> {
             String url = GliHubConfig.getAiServiceUrl() + apiPath;
-            String body = buildTemplate(5000).getForObject(url, String.class);
-            if (body != null)
+            String body = shortGetRestClient.get()
+                    .uri(url)
+                    .header("X-Request-Id", currentTraceId())
+                    .retrieve()
+                    .body(String.class);
+            if (body == null)
             {
-                return JSON.parseObject(body);
+                throw new IllegalStateException("Null response from AI service");
             }
-        }
-        catch (Exception ex)
-        {
-            log.warn("GET ai-service [{}] 触发降级: {}", apiPath, ex.getMessage());
-        }
-        return fallback;
+            return JsonUtils.parseObjectOrEmpty(body);
+        }, () -> {
+            log.warn("GET ai-service [{}] 触发熔断/限流/离线降级 (breaker={})", apiPath, resilienceGuard.getState());
+            return fallback;
+        });
     }
 
-    public JSONObject postJsonWithFallback(String apiPath, Map<String, Object> payload, JSONObject fallback)
+    public JsonMap postJsonWithFallback(String apiPath, Map<String, Object> payload, JsonMap fallback)
+    {
+        return postJsonWithFallback(apiPath, payload, fallback, false);
+    }
+
+    public JsonMap postJsonWithFallback(String apiPath, Map<String, Object> payload, JsonMap fallback,
+            boolean backgroundTask)
     {
         if (!isAiEnabled())
         {
             return fallback;
         }
-        try
-        {
+        return resilienceGuard.executePost(backgroundTask, () -> {
             String url = GliHubConfig.getAiServiceUrl() + apiPath;
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<String> entity = new HttpEntity<>(JSON.toJSONString(payload), headers);
-            ResponseEntity<String> resp = buildTemplate(GliHubConfig.getAiTimeoutMs())
-                    .postForEntity(url, entity, String.class);
-            if (resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null)
+            String body = postRestClient.post()
+                    .uri(url)
+                    .header("X-Request-Id", currentTraceId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(JsonUtils.toJsonString(payload))
+                    .retrieve()
+                    .body(String.class);
+            if (body == null)
             {
-                return JSON.parseObject(resp.getBody());
+                throw new IllegalStateException("Null response from AI service POST");
             }
-        }
-        catch (Exception ex)
+            return JsonUtils.parseObjectOrEmpty(body);
+        }, () -> {
+            log.warn("调用 ai-service [{}] 触发舱壁/熔断降级 (breaker={})", apiPath, resilienceGuard.getState());
+            return fallback;
+        });
+    }
+
+    public JsonMap postJsonStrictly(String apiPath, Map<String, Object> payload, boolean backgroundTask)
+    {
+        if (!isAiEnabled())
         {
-            log.warn("调用 ai-service [{}] 触发熔断降级: {}", apiPath, ex.getMessage());
+            throw new IllegalStateException("AI service disabled via ehs.ai.enabled=false");
         }
-        return fallback;
+        if (!resilienceGuard.allowRequest())
+        {
+            throw new IllegalStateException("AI resilience guard open/rate-limited: " + resilienceGuard.getState());
+        }
+        String url = GliHubConfig.getAiServiceUrl() + apiPath;
+        String body = postRestClient.post()
+                .uri(url)
+                .header("X-Request-Id", currentTraceId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(JsonUtils.toJsonString(payload))
+                .retrieve()
+                .body(String.class);
+        if (body == null)
+        {
+            resilienceGuard.onFailure(new IllegalStateException("Empty body"));
+            throw new IllegalStateException("Empty AI response for " + apiPath);
+        }
+        resilienceGuard.onSuccess();
+        return JsonUtils.parseObjectOrEmpty(body);
     }
 
     public void streamSsePost(String apiPath, Map<String, Object> payload, Consumer<String> onDataLine, Runnable onFallback)
     {
-        if (!isAiEnabled())
+        if (!isAiEnabled() || !resilienceGuard.allowRequest())
         {
             onFallback.run();
             return;
         }
-        HttpURLConnection conn = null;
         try
         {
-            URL url = new URL(GliHubConfig.getAiServiceUrl() + apiPath);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(GliHubConfig.getAiTimeoutMs());
-            conn.setDoOutput(true);
-            conn.setRequestProperty("Content-Type", "application/json;charset=UTF-8");
-            conn.setRequestProperty("Accept", "text/event-stream");
-            byte[] bytes = JSON.toJSONString(payload).getBytes(StandardCharsets.UTF_8);
-            try (OutputStream os = conn.getOutputStream())
+            HttpRequest request = HttpRequest.newBuilder(URI.create(GliHubConfig.getAiServiceUrl() + apiPath))
+                    .timeout(Duration.ofMillis(Math.max(1000, GliHubConfig.getAiTimeoutMs())))
+                    .header("Content-Type", "application/json;charset=UTF-8")
+                    .header("Accept", "text/event-stream")
+                    .header("X-Request-Id", currentTraceId())
+                    .POST(HttpRequest.BodyPublishers.ofString(JsonUtils.toJsonString(payload), StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<Stream<String>> response = httpClient.send(request, HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() != 200)
             {
-                os.write(bytes);
-                os.flush();
-            }
-            if (conn.getResponseCode() != 200)
-            {
+                resilienceGuard.onFailure(new IllegalStateException("SSE HTTP " + response.statusCode()));
                 onFallback.run();
                 return;
             }
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)))
+            resilienceGuard.onSuccess();
+            try (Stream<String> lines = response.body())
             {
-                String line;
-                while ((line = reader.readLine()) != null)
-                {
+                lines.forEach(line -> {
                     if (line.startsWith("data:"))
                     {
                         onDataLine.accept(line.substring(5).trim());
                     }
-                }
+                });
             }
         }
         catch (Exception ex)
         {
+            resilienceGuard.onFailure(ex);
             log.warn("SSE 流式请求 [{}] 离线降级: {}", apiPath, ex.getMessage());
             onFallback.run();
         }
-        finally
-        {
-            if (conn != null)
-            {
-                conn.disconnect();
-            }
-        }
     }
 
-    public JSONObject emptyListFallback(String key)
+    public JsonMap emptyListFallback(String key)
     {
-        JSONObject obj = new JSONObject();
+        JsonMap obj = new JsonMap();
         obj.put(key, Collections.emptyList());
         obj.put("degraded", true);
         return obj;

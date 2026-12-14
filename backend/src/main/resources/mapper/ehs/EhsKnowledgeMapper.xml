@@ -12,6 +12,14 @@
         <result property="ocrEngine"    column="ocr_engine" />
         <result property="chunkCount"   column="chunk_count" />
         <result property="parseStatus"  column="parse_status" />
+        <result property="tenantId"     column="tenant_id" />
+        <result property="sourceAuthority" column="source_authority" />
+        <result property="applicableRegion" column="applicable_region" />
+        <result property="applicableIndustry" column="applicable_industry" />
+        <result property="effectiveDate" column="effective_date" />
+        <result property="repealDate"   column="repeal_date" />
+        <result property="docVersion"   column="doc_version" />
+        <result property="validityStatus" column="validity_status" />
         <result property="createBy"     column="create_by" />
         <result property="createTime"   column="create_time" />
     </resultMap>
@@ -31,17 +39,23 @@
     </resultMap>
 
     <select id="selectDocList" parameterType="com.glihub.ehs.domain.EhsKbDocument" resultMap="EhsKbDocumentResult">
-        SELECT doc_id, notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status, create_by, create_time
+        SELECT doc_id, notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status,
+               tenant_id, source_authority, applicable_region, applicable_industry, effective_date, repeal_date, doc_version, validity_status,
+               create_by, create_time
         FROM ehs_kb_document
         <where>
+            <if test="tenantId != null and tenantId != ''">AND (tenant_id = 'SHARED_REGULATION' OR tenant_id = #{tenantId})</if>
             <if test="docTitle != null and docTitle != ''">AND doc_title ILIKE '%' || #{docTitle} || '%'</if>
             <if test="docCategory != null and docCategory != ''">AND doc_category = #{docCategory}</if>
+            <if test="validityStatus != null and validityStatus != ''">AND validity_status = #{validityStatus}</if>
         </where>
         ORDER BY doc_id DESC
     </select>
 
     <select id="selectDocById" resultMap="EhsKbDocumentResult">
-        SELECT doc_id, notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status, create_by, create_time
+        SELECT doc_id, notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status,
+               tenant_id, source_authority, applicable_region, applicable_industry, effective_date, repeal_date, doc_version, validity_status,
+               create_by, create_time
         FROM ehs_kb_document
         WHERE doc_id = #{docId}
     </select>
@@ -61,6 +75,8 @@
         FROM ehs_kb_chunk c
         JOIN ehs_kb_document d ON c.doc_id = d.doc_id
         <where>
+            d.validity_status = 'EFFECTIVE'
+            AND (d.repeal_date IS NULL OR d.repeal_date &gt; CURRENT_DATE)
             <if test="keyword != null and keyword != ''">
                 AND (c.chunk_text ILIKE '%' || #{keyword} || '%' OR c.hazard_tags ILIKE '%' || #{keyword} || '%' OR d.doc_title ILIKE '%' || #{keyword} || '%')
             </if>
@@ -73,8 +89,14 @@
     </select>
 
     <insert id="insertDocFallback" parameterType="com.glihub.ehs.domain.EhsKbDocument" useGeneratedKeys="true" keyProperty="docId" keyColumn="doc_id">
-        INSERT INTO ehs_kb_document (notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status, create_by, create_time)
-        VALUES (#{noticeId}, #{docTitle}, COALESCE(#{docCategory}, 'STANDARD'), #{standardCode}, #{filePath}, 'backend_fallback', COALESCE(#{chunkCount}, 1), 'READY', COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP)
+        INSERT INTO ehs_kb_document (notice_id, doc_title, doc_category, standard_code, file_path, ocr_engine, chunk_count, parse_status,
+                                     tenant_id, source_authority, applicable_region, applicable_industry, effective_date, repeal_date, doc_version, validity_status,
+                                     create_by, create_time)
+        VALUES (#{noticeId}, #{docTitle}, COALESCE(#{docCategory}, 'STANDARD'), #{standardCode}, #{filePath}, 'backend_fallback', COALESCE(#{chunkCount}, 1), 'READY',
+                COALESCE(#{tenantId}, 'SHARED_REGULATION'), COALESCE(#{sourceAuthority}, '企业安全规范库'),
+                COALESCE(#{applicableRegion}, 'CN'), COALESCE(#{applicableIndustry}, 'petrochemical,hazmat,manufacturing'),
+                #{effectiveDate}, #{repealDate}, COALESCE(#{docVersion}, 'v1'), COALESCE(#{validityStatus}, 'EFFECTIVE'),
+                COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP)
     </insert>
 
     <insert id="insertChunkFallback" parameterType="com.glihub.ehs.domain.EhsKbChunk" useGeneratedKeys="true" keyProperty="chunkId" keyColumn="chunk_id">

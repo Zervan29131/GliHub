@@ -12,5 +12,10 @@
   "default_precision_cpu": "int8",
   "required_imports": ["onnxruntime", "cv2"],
   "fallback_behavior": "未选装时中心视觉入口提示安装命令，可由边缘节点 edge-yolo26 独立接管现场抓拍。",
-  "entrypoint": "plugins.mod_yolov5.plugin:YoloV5Plugin"
+  "entrypoint": "plugins.mod_yolov5.plugin:YoloV5Plugin",
+  "software_license": "AGPL-3.0-only (ultralytics/yolov5) / GPL-3.0",
+  "model_license": "REVIEW_REQUIRED (custom yolov5target-main/runs/train/exp15/weights/best.pt; training dataset BikesHelmets/hatdata origin REVIEW_REQUIRED)",
+  "commercial_status": "REVIEW_REQUIRED",
+  "requires_commercial_ack": true,
+  "license_notice": "YOLOv5 代码与权重训练管线受 AGPL-3.0 / GPL-3.0 约束；导出 ONNX 或跨进程调用不自动豁免 Copyleft/网络服务开源义务，且存量自训权重数据集来源待法律/维护者复核。"
 }

@@ -12,5 +12,10 @@
   "default_precision_cpu": "int8",
   "required_imports": ["onnxruntime", "cv2"],
   "fallback_behavior": "停用时自动回退至已选装的 mod-yolov5 或直接接收独立 edge-yolo26 节点上报流。",
-  "entrypoint": "plugins.mod_yolo26.plugin:Yolo26Plugin"
+  "entrypoint": "plugins.mod_yolo26.plugin:Yolo26Plugin",
+  "software_license": "AGPL-3.0-only OR Ultralytics-Enterprise",
+  "model_license": "AGPL-3.0-only OR Ultralytics-Enterprise (yolo26n.pt -> ONNX/INT8)",
+  "commercial_status": "RESTRICTED_AGPL_OR_COMMERCIAL",
+  "requires_commercial_ack": true,
+  "license_notice": "Ultralytics YOLO26 模型与工具链采用 AGPL-3.0 / Ultralytics 商业双重授权。导出 ONNX/INT8 或拆分为独立微服务均不能自动消除 AGPL-3.0 条款义务；闭源商业分发或 SaaS 托管须取得 Ultralytics Enterprise 授权。"
 }

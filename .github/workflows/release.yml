@@ -1,0 +1,121 @@
+name: Controlled Release Preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Target release version / tag (e.g. v3.0.1-rc.1); does NOT auto-publish unless publish_draft_release=true"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark draft release as prerelease"
+        required: false
+        default: true
+        type: boolean
+      publish_draft_release:
+        description: "Create a GitHub Draft Release automatically (requires explicit maintainer opt-in)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  prepare-release-bundle:
+    name: Build, Verify & Package Release Assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Backend JAR & CycloneDX SBOM
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean package -DskipTests
+          ./mvnw -B -P sbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -DskipTests -q
+
+      - name: Build Frontend Production Dist
+        working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          npm run lint
+          npm run test:unit
+          npm run build:prod
+
+      - name: Generate SBOMs & Controlled Release Bundle
+        run: |
+          python3 scripts/glihub_cli.py sbom --verify
+          python3 scripts/glihub_cli.py release-bundle
+          VER=$(tr -d '[:space:]' < VERSION)
+          cd "data/releases/glihub-${VER}"
+          sha256sum -c SHA256SUMS
+
+      - name: Install Cosign (optional when enabled)
+        if: vars.COSIGN_ENABLED == 'true'
+        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.1
+
+      - name: Optional Cosign Keyless Signature on SHA256SUMS
+        if: vars.COSIGN_ENABLED == 'true'
+        env:
+          COSIGN_YES: "true"
+        run: |
+          VER=$(tr -d '[:space:]' < VERSION)
+          cd "data/releases/glihub-${VER}"
+          cosign sign-blob --output-signature SHA256SUMS.sig --output-certificate SHA256SUMS.pem SHA256SUMS
+
+      - name: Generate Build Provenance Attestation
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            data/releases/glihub-*/glihub-backend.jar
+            data/releases/glihub-*/SHA256SUMS
+
+      - name: Upload Verified Release Bundle Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: glihub-release-${{ inputs.release_tag }}
+          path: data/releases/glihub-*/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Create Draft GitHub Release (Optional Maintainer Opt-In)
+        if: inputs.publish_draft_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(tr -d '[:space:]' < VERSION)
+          PRERELEASE_FLAG=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+          gh release create "${{ inputs.release_tag }}" \
+            --draft \
+            --generate-notes \
+            ${PRERELEASE_FLAG} \
+            --title "GliHub ${{ inputs.release_tag }}" \
+            data/releases/glihub-${VER}/*

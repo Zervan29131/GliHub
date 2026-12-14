@@ -7,18 +7,20 @@ ARG AI_EXTRAS="--extra cpu-int8"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_SYSTEM_PYTHON=1 \
+    VIRTUAL_ENV=/app/.venv \
+    PATH="/app/.venv/bin:$PATH" \
+    UVICORN_WORKERS=1 \
     DEPLOY_PROFILE=cpu-int8
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 libgl1 fonts-wqy-zenhei ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.6.6 /uv /usr/local/bin/uv
 
 WORKDIR /app
-COPY pyproject.toml ./
-RUN uv pip install --no-cache -r pyproject.toml ${AI_EXTRAS}
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project ${AI_EXTRAS}
 
 COPY . .
 RUN mkdir -p /app/outputs /data/models

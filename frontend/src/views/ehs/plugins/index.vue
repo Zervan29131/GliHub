@@ -38,7 +38,7 @@
               v-model="p.enabled"
               :disabled="!p.installed || p.status === 'GPU_REQUIRED'"
               active-text="启用"
-              @change="val => onTogglePlugin(p, val)"
+              @change="(val: string | number | boolean) => onTogglePlugin(p, val)"
             />
           </div>
 
@@ -114,7 +114,7 @@
                 检出目标 {{ ovResult.vision?.detections?.length || 0 }} 处 ({{ ovResult.vision?.inference_ms }} ms)
               </el-tag>
               <span v-if="ovResult.vlm_review" style="font-size: 13px; color: #303133">
-                {{ ovResult.vlm_review.description }}
+                {{ ovResult.vlm_review?.description }}
               </span>
             </div>
           </div>
@@ -124,7 +124,7 @@
   </div>
 </template>
 
-<script setup name="EhsAiPluginsCenter">
+<script setup lang="ts" name="EhsAiPluginsCenter">
 import { ElMessage } from 'element-plus'
 import {
   listAiPlugins,
@@ -134,25 +134,27 @@ import {
   switchPrecisionProfile,
   toggleAiPlugin
 } from '@/api/ehs'
+import type { RiskTagType } from '@/types/api'
+import type { AiHardwareSummary, AiPluginItem, OpenVocabDetectResponse, SampleImageItem } from '@/types/ehs'
 
 const loading = ref(false)
 const runningOv = ref(false)
 const activeProfile = ref('cpu-int8')
-const hardware = ref({})
-const plugins = ref([])
-const samples = ref([])
-const ovResult = ref(null)
+const hardware = ref<AiHardwareSummary>({})
+const plugins = ref<AiPluginItem[]>([])
+const samples = ref<SampleImageItem[]>([])
+const ovResult = ref<OpenVocabDetectResponse | null>(null)
 
 const openVocabForm = reactive({
   prompts: ['未佩戴安全帽', '违规使用手机'],
   sampleRelPath: 'zidane.jpg'
 })
 
-function resolveUrl(u) {
+function resolveUrl(u?: string | null): string {
   return resolveBackendAssetUrl(u)
 }
 
-function statusTagType(st) {
+function statusTagType(st?: string): RiskTagType {
   if (st === 'ACTIVE') return 'success'
   if (st === 'DISABLED') return 'warning'
   if (st === 'GPU_REQUIRED') return 'danger'
@@ -174,16 +176,18 @@ function fetchPlugins() {
     })
 }
 
-function onTogglePlugin(plugin, enabledVal) {
-  toggleAiPlugin(plugin.plugin_id, { enabled: enabledVal }).then(() => {
-    ElMessage.success(`${plugin.name} 已${enabledVal ? '启用' : '停用释放内存'}`)
+function onTogglePlugin(plugin: AiPluginItem, enabledVal: string | number | boolean) {
+  const boolVal = Boolean(enabledVal)
+  toggleAiPlugin(plugin.plugin_id, { enabled: boolVal }).then(() => {
+    ElMessage.success(`${plugin.name} 已${boolVal ? '启用' : '停用释放内存'}`)
     fetchPlugins()
   })
 }
 
-function onProfileSwitch(profileVal) {
-  switchPrecisionProfile({ deploy_profile: profileVal }).then(() => {
-    ElMessage.success(`已切换系统推理档位至 ${profileVal}`)
+function onProfileSwitch(profileVal: string | number | boolean | undefined) {
+  const profileStr = String(profileVal || 'cpu-int8')
+  switchPrecisionProfile({ deploy_profile: profileStr }).then(() => {
+    ElMessage.success(`已切换系统推理档位至 ${profileStr}`)
     fetchPlugins()
   })
 }
@@ -195,8 +199,8 @@ function handleRunOpenVocab() {
     prompts: openVocabForm.prompts,
     enable_vlm: true
   })
-    .then(res => {
-      ovResult.value = res.data
+    .then((res) => {
+      ovResult.value = res.data || null
       ElMessage.success('开放词汇排查完成')
     })
     .finally(() => {

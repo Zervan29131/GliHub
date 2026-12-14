@@ -8,21 +8,24 @@ import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import com.glihub.common.annotation.DataSource;
 import com.glihub.common.utils.StringUtils;
+import com.glihub.framework.datasource.DynamicDataSource;
 import com.glihub.framework.datasource.DynamicDataSourceContextHolder;
 
 /**
- * 多数据源处理
+ * 多数据源处理（仅当容器中存在 DynamicDataSource Bean 时启用）
  * 
  * @author glihub
  */
 @Aspect
 @Order(1)
 @Component
+@ConditionalOnBean(DynamicDataSource.class)
 public class DataSourceAspect
 {
     protected Logger logger = LoggerFactory.getLogger(getClass());

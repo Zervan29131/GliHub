@@ -1,7 +1,5 @@
 package com.glihub.framework.web.service;
 
-import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -37,20 +35,25 @@ import com.glihub.system.service.ISysUserService;
 @Component
 public class SysLoginService
 {
-    @Autowired
-    private TokenService tokenService;
+    private final TokenService tokenService;
+    private final AuthenticationManager authenticationManager;
+    private final RedisCache redisCache;
+    private final ISysUserService userService;
+    private final ISysConfigService configService;
 
-    @Resource
-    private AuthenticationManager authenticationManager;
-
-    @Autowired
-    private RedisCache redisCache;
-    
-    @Autowired
-    private ISysUserService userService;
-
-    @Autowired
-    private ISysConfigService configService;
+    public SysLoginService(
+            TokenService tokenService,
+            AuthenticationManager authenticationManager,
+            RedisCache redisCache,
+            ISysUserService userService,
+            ISysConfigService configService)
+    {
+        this.tokenService = tokenService;
+        this.authenticationManager = authenticationManager;
+        this.redisCache = redisCache;
+        this.userService = userService;
+        this.configService = configService;
+    }
 
     /**
      * 登录验证
@@ -114,7 +117,7 @@ public class SysLoginService
         if (captchaEnabled)
         {
             String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + StringUtils.nvl(uuid, "");
-            String captcha = redisCache.getCacheObject(verifyKey);
+            String captcha = redisCache.getCacheObject(verifyKey, String.class);
             redisCache.deleteObject(verifyKey);
             if (captcha == null)
             {

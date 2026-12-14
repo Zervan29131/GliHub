@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import com.glihub.common.filter.RepeatableFilter;
 import com.glihub.common.filter.XssFilter;
 import com.glihub.common.utils.StringUtils;
+import com.glihub.framework.filter.TraceIdFilter;
 
 /**
  * Filter配置
@@ -20,10 +21,10 @@ import com.glihub.common.utils.StringUtils;
 @Configuration
 public class FilterConfig
 {
-    @Value("${xss.excludes}")
+    @Value("${xss.excludes:/system/notice}")
     private String excludes;
 
-    @Value("${xss.urlPatterns}")
+    @Value("${xss.urlPatterns:/system/*,/monitor/*,/tool/*}")
     private String urlPatterns;
 
     @SuppressWarnings({ "rawtypes", "unchecked" })
@@ -40,6 +41,18 @@ public class FilterConfig
         Map<String, String> initParameters = new HashMap<String, String>();
         initParameters.put("excludes", excludes);
         registration.setInitParameters(initParameters);
+        return registration;
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    @Bean
+    public FilterRegistrationBean traceIdFilterRegistration()
+    {
+        FilterRegistrationBean registration = new FilterRegistrationBean();
+        registration.setFilter(new TraceIdFilter());
+        registration.addUrlPatterns("/*");
+        registration.setName("traceIdFilter");
+        registration.setOrder(FilterRegistrationBean.HIGHEST_PRECEDENCE - 10);
         return registration;
     }
 

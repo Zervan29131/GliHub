@@ -3,7 +3,6 @@ package com.glihub.framework.web.service;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import com.glihub.common.core.domain.entity.SysRole;
@@ -19,11 +18,14 @@ import com.glihub.system.service.ISysRoleService;
 @Component
 public class SysPermissionService
 {
-    @Autowired
-    private ISysRoleService roleService;
+    private final ISysRoleService roleService;
+    private final ISysMenuService menuService;
 
-    @Autowired
-    private ISysMenuService menuService;
+    public SysPermissionService(ISysRoleService roleService, ISysMenuService menuService)
+    {
+        this.roleService = roleService;
+        this.menuService = menuService;
+    }
 
     /**
      * 获取角色数据权限

@@ -2,12 +2,12 @@ package com.glihub.common.utils.ip;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.glihub.common.config.GliHubConfig;
 import com.glihub.common.constant.Constants;
 import com.glihub.common.utils.StringUtils;
 import com.glihub.common.utils.http.HttpUtils;
+import com.glihub.common.utils.json.JsonMap;
+import com.glihub.common.utils.json.JsonUtils;
 
 /**
  * 获取地址类
@@ -41,7 +41,11 @@ public class AddressUtils
                     log.error("获取地理位置异常 {}", ip);
                     return UNKNOWN;
                 }
-                JSONObject obj = JSON.parseObject(rspStr);
+                JsonMap obj = JsonUtils.parseObject(rspStr);
+                if (obj == null)
+                {
+                    return UNKNOWN;
+                }
                 String region = obj.getString("pro");
                 String city = obj.getString("city");
                 return String.format("%s %s", region, city);

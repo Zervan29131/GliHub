@@ -18,6 +18,14 @@ public class EhsKbDocument extends BaseEntity
     private String ocrEngine;
     private Integer chunkCount;
     private String parseStatus;
+    private String tenantId;
+    private String sourceAuthority;
+    private String applicableRegion;
+    private String applicableIndustry;
+    private java.sql.Date effectiveDate;
+    private java.sql.Date repealDate;
+    private String docVersion;
+    private String validityStatus;
 
     public Long getDocId() { return docId; }
     public void setDocId(Long docId) { this.docId = docId; }
@@ -45,4 +53,28 @@ public class EhsKbDocument extends BaseEntity
 
     public String getParseStatus() { return parseStatus; }
     public void setParseStatus(String parseStatus) { this.parseStatus = parseStatus; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
+
+    public String getSourceAuthority() { return sourceAuthority; }
+    public void setSourceAuthority(String sourceAuthority) { this.sourceAuthority = sourceAuthority; }
+
+    public String getApplicableRegion() { return applicableRegion; }
+    public void setApplicableRegion(String applicableRegion) { this.applicableRegion = applicableRegion; }
+
+    public String getApplicableIndustry() { return applicableIndustry; }
+    public void setApplicableIndustry(String applicableIndustry) { this.applicableIndustry = applicableIndustry; }
+
+    public java.sql.Date getEffectiveDate() { return effectiveDate; }
+    public void setEffectiveDate(java.sql.Date effectiveDate) { this.effectiveDate = effectiveDate; }
+
+    public java.sql.Date getRepealDate() { return repealDate; }
+    public void setRepealDate(java.sql.Date repealDate) { this.repealDate = repealDate; }
+
+    public String getDocVersion() { return docVersion; }
+    public void setDocVersion(String docVersion) { this.docVersion = docVersion; }
+
+    public String getValidityStatus() { return validityStatus; }
+    public void setValidityStatus(String validityStatus) { this.validityStatus = validityStatus; }
 }

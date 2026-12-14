@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from adapters.base import DetectionBox
 from config import settings
+from core.prompt_guard import allow_external_llm_call, sanitize_untrusted_text
 
 
 class VlmReviewResult(BaseModel):
@@ -34,7 +35,7 @@ class VlmReviewer:
     """
 
     async def is_endpoint_reachable(self) -> bool:
-        if not settings.vlm_base_url:
+        if not settings.vlm_base_url or not allow_external_llm_call(settings.vlm_base_url):
             return False
         if "localhost:11434" not in settings.vlm_base_url and not settings.vlm_api_key:
             return False

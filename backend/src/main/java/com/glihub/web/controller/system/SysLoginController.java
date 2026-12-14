@@ -2,7 +2,6 @@ package com.glihub.web.controller.system;
 
 import java.util.List;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,14 +24,19 @@ import com.glihub.system.service.ISysMenuService;
 @RestController
 public class SysLoginController
 {
-    @Autowired
-    private SysLoginService loginService;
+    private final SysLoginService loginService;
+    private final ISysMenuService menuService;
+    private final SysPermissionService permissionService;
 
-    @Autowired
-    private ISysMenuService menuService;
-
-    @Autowired
-    private SysPermissionService permissionService;
+    public SysLoginController(
+            SysLoginService loginService,
+            ISysMenuService menuService,
+            SysPermissionService permissionService)
+    {
+        this.loginService = loginService;
+        this.menuService = menuService;
+        this.permissionService = permissionService;
+    }
 
     /**
      * 登录方法

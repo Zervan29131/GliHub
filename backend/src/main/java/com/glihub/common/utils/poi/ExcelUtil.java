@@ -1,5 +1,6 @@
 package com.glihub.common.utils.poi;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -9,6 +10,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -67,7 +69,6 @@ import org.apache.poi.xssf.usermodel.XSSFPicture;
 import org.apache.poi.xssf.usermodel.XSSFShape;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.openxmlformats.schemas.drawingml.x2006.spreadsheetDrawing.CTMarker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.glihub.common.annotation.Excel;
@@ -108,6 +109,11 @@ public class ExcelUtil<T>
      * Excel sheet最大行数，默认65536
      */
     public static final int sheetSize = 65536;
+
+    /**
+     * 安全导入行数上限，防止恶意大文件导致内存耗尽
+     */
+    public static final int MAX_IMPORT_ROWS = 10000;
 
     /**
      * 工作表名称
@@ -331,169 +337,182 @@ public class ExcelUtil<T>
     public List<T> importExcel(String sheetName, InputStream is, int titleNum) throws Exception
     {
         this.type = Type.IMPORT;
-        this.wb = WorkbookFactory.create(is);
+        byte[] safeBytes = OfficeFileSecurityValidator.validateAndReadOfficeStream(
+                is, OfficeFileSecurityValidator.DEFAULT_MAX_COMPRESSED_BYTES);
         List<T> list = new ArrayList<T>();
-        // 如果指定sheet名,则取指定sheet中的内容 否则默认指向第1个sheet
-        Sheet sheet = StringUtils.isNotEmpty(sheetName) ? wb.getSheet(sheetName) : wb.getSheetAt(0);
-        if (sheet == null)
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(safeBytes)))
         {
-            throw new IOException("文件sheet不存在");
-        }
-        boolean isXSSFWorkbook = !(wb instanceof HSSFWorkbook);
-        Map<String, PictureData> pictures;
-        if (isXSSFWorkbook)
-        {
-            pictures = getSheetPictures07((XSSFSheet) sheet, (XSSFWorkbook) wb);
-        }
-        else
-        {
-            pictures = getSheetPictures03((HSSFSheet) sheet, (HSSFWorkbook) wb);
-        }
-        // 获取最后一个非空行的行下标，比如总行数为n，则返回的为n-1
-        int rows = sheet.getLastRowNum();
-        if (rows > 0)
-        {
-            // 定义一个map用于存放excel列的序号和field.
-            Map<String, Integer> cellMap = new HashMap<String, Integer>();
-            // 获取表头
-            Row heard = sheet.getRow(titleNum);
-            for (int i = 0; i < heard.getPhysicalNumberOfCells(); i++)
+            this.wb = workbook;
+            // 如果指定sheet名,则取指定sheet中的内容 否则默认指向第1个sheet
+            Sheet sheet = StringUtils.isNotEmpty(sheetName) ? wb.getSheet(sheetName) : wb.getSheetAt(0);
+            if (sheet == null)
             {
-                Cell cell = heard.getCell(i);
-                if (StringUtils.isNotNull(cell))
-                {
-                    String value = this.getCellValue(heard, i).toString();
-                    cellMap.put(value, i);
-                }
-                else
-                {
-                    cellMap.put(null, i);
-                }
+                throw new IOException("文件sheet不存在");
             }
-            // 有数据时才处理 得到类的所有field.
-            List<Object[]> fields = this.getFields();
-            Map<Integer, Object[]> fieldsMap = new HashMap<Integer, Object[]>();
-            for (Object[] objects : fields)
+            boolean isXSSFWorkbook = !(wb instanceof HSSFWorkbook);
+            Map<String, PictureData> pictures;
+            if (isXSSFWorkbook)
             {
-                Excel attr = (Excel) objects[1];
-                Integer column = cellMap.get(attr.name());
-                if (column != null)
-                {
-                    fieldsMap.put(column, objects);
-                }
+                pictures = getSheetPictures07((XSSFSheet) sheet, (XSSFWorkbook) wb);
             }
-            for (int i = titleNum + 1; i <= rows; i++)
+            else
             {
-                // 从第2行开始取数据,默认第一行是表头.
-                Row row = sheet.getRow(i);
-                // 判断当前行是否是空行
-                if (isRowEmpty(row))
+                pictures = getSheetPictures03((HSSFSheet) sheet, (HSSFWorkbook) wb);
+            }
+            // 获取最后一个非空行的行下标，比如总行数为n，则返回的为n-1
+            int rows = sheet.getLastRowNum();
+            if (rows - titleNum > MAX_IMPORT_ROWS)
+            {
+                throw new UtilException("导入Excel数据行数超出安全上限 (" + MAX_IMPORT_ROWS + " 行)");
+            }
+            if (rows > 0)
+            {
+                // 定义一个map用于存放excel列的序号和field.
+                Map<String, Integer> cellMap = new HashMap<String, Integer>();
+                // 获取表头
+                Row heard = sheet.getRow(titleNum);
+                if (heard == null)
                 {
-                    continue;
+                    throw new IOException("导入Excel表头行缺失");
                 }
-                T entity = null;
-                for (Map.Entry<Integer, Object[]> entry : fieldsMap.entrySet())
+                for (int i = 0; i < heard.getPhysicalNumberOfCells(); i++)
                 {
-                    Object val = this.getCellValue(row, entry.getKey());
+                    Cell cell = heard.getCell(i);
+                    if (StringUtils.isNotNull(cell))
+                    {
+                        String value = this.getCellValue(heard, i).toString();
+                        cellMap.put(value, i);
+                    }
+                    else
+                    {
+                        cellMap.put(null, i);
+                    }
+                }
+                // 有数据时才处理 得到类的所有field.
+                List<Object[]> fields = this.getFields();
+                Map<Integer, Object[]> fieldsMap = new HashMap<Integer, Object[]>();
+                for (Object[] objects : fields)
+                {
+                    Excel attr = (Excel) objects[1];
+                    Integer column = cellMap.get(attr.name());
+                    if (column != null)
+                    {
+                        fieldsMap.put(column, objects);
+                    }
+                }
+                for (int i = titleNum + 1; i <= rows; i++)
+                {
+                    // 从第2行开始取数据,默认第一行是表头.
+                    Row row = sheet.getRow(i);
+                    // 判断当前行是否是空行
+                    if (isRowEmpty(row))
+                    {
+                        continue;
+                    }
+                    T entity = null;
+                    for (Map.Entry<Integer, Object[]> entry : fieldsMap.entrySet())
+                    {
+                        Object val = this.getCellValue(row, entry.getKey());
 
-                    // 如果不存在实例则新建.
-                    entity = (entity == null ? clazz.newInstance() : entity);
-                    // 从map中得到对应列的field.
-                    Field field = (Field) entry.getValue()[0];
-                    Excel attr = (Excel) entry.getValue()[1];
-                    // 取得类型,并根据对象类型设置值.
-                    Class<?> fieldType = field.getType();
-                    if (String.class == fieldType)
-                    {
-                        String s = Convert.toStr(val);
-                        if (StringUtils.endsWith(s, ".0"))
+                        // 如果不存在实例则新建.
+                        entity = (entity == null ? clazz.getDeclaredConstructor().newInstance() : entity);
+                        // 从map中得到对应列的field.
+                        Field field = (Field) entry.getValue()[0];
+                        Excel attr = (Excel) entry.getValue()[1];
+                        // 取得类型,并根据对象类型设置值.
+                        Class<?> fieldType = field.getType();
+                        if (String.class == fieldType)
                         {
-                            val = StringUtils.substringBefore(s, ".0");
-                        }
-                        else
-                        {
-                            String dateFormat = field.getAnnotation(Excel.class).dateFormat();
-                            if (StringUtils.isNotEmpty(dateFormat))
+                            String s = Convert.toStr(val);
+                            if (StringUtils.endsWith(s, ".0"))
                             {
-                                val = parseDateToStr(dateFormat, val);
+                                val = StringUtils.substringBefore(s, ".0");
                             }
                             else
                             {
-                                val = Convert.toStr(val);
+                                String dateFormat = field.getAnnotation(Excel.class).dateFormat();
+                                if (StringUtils.isNotEmpty(dateFormat))
+                                {
+                                    val = parseDateToStr(dateFormat, val);
+                                }
+                                else
+                                {
+                                    val = Convert.toStr(val);
+                                }
                             }
                         }
-                    }
-                    else if ((Integer.TYPE == fieldType || Integer.class == fieldType) && StringUtils.isNumeric(Convert.toStr(val)))
-                    {
-                        val = Convert.toInt(val);
-                    }
-                    else if ((Long.TYPE == fieldType || Long.class == fieldType) && StringUtils.isNumeric(Convert.toStr(val)))
-                    {
-                        val = Convert.toLong(val);
-                    }
-                    else if (Double.TYPE == fieldType || Double.class == fieldType)
-                    {
-                        val = Convert.toDouble(val);
-                    }
-                    else if (Float.TYPE == fieldType || Float.class == fieldType)
-                    {
-                        val = Convert.toFloat(val);
-                    }
-                    else if (BigDecimal.class == fieldType)
-                    {
-                        val = Convert.toBigDecimal(val);
-                    }
-                    else if (Date.class == fieldType)
-                    {
-                        if (val instanceof String)
+                        else if ((Integer.TYPE == fieldType || Integer.class == fieldType) && StringUtils.isNumeric(Convert.toStr(val)))
                         {
-                            val = DateUtils.parseDate(val);
+                            val = Convert.toInt(val);
                         }
-                        else if (val instanceof Double)
+                        else if ((Long.TYPE == fieldType || Long.class == fieldType) && StringUtils.isNumeric(Convert.toStr(val)))
                         {
-                            val = DateUtil.getJavaDate((Double) val);
+                            val = Convert.toLong(val);
                         }
-                    }
-                    else if (Boolean.TYPE == fieldType || Boolean.class == fieldType)
-                    {
-                        val = Convert.toBool(val, false);
-                    }
-                    if (StringUtils.isNotNull(fieldType))
-                    {
-                        String propertyName = field.getName();
-                        if (StringUtils.isNotEmpty(attr.targetAttr()))
+                        else if (Double.TYPE == fieldType || Double.class == fieldType)
                         {
-                            propertyName = field.getName() + "." + attr.targetAttr();
+                            val = Convert.toDouble(val);
                         }
-                        if (StringUtils.isNotEmpty(attr.readConverterExp()))
+                        else if (Float.TYPE == fieldType || Float.class == fieldType)
                         {
-                            val = reverseByExp(Convert.toStr(val), attr.readConverterExp(), attr.separator());
+                            val = Convert.toFloat(val);
                         }
-                        else if (StringUtils.isNotEmpty(attr.dictType()))
+                        else if (BigDecimal.class == fieldType)
                         {
-                            val = reverseDictByExp(Convert.toStr(val), attr.dictType(), attr.separator());
+                            val = Convert.toBigDecimal(val);
                         }
-                        else if (!attr.handler().equals(ExcelHandlerAdapter.class))
+                        else if (Date.class == fieldType)
                         {
-                            val = dataFormatHandlerAdapter(val, attr, null);
-                        }
-                        else if (ColumnType.IMAGE == attr.cellType() && StringUtils.isNotEmpty(pictures))
-                        {
-                            PictureData image = pictures.get(row.getRowNum() + "_" + entry.getKey());
-                            if (image == null)
+                            if (val instanceof String)
                             {
-                                val = "";
+                                val = DateUtils.parseDate(val);
                             }
-                            else
+                            else if (val instanceof Double)
                             {
-                                byte[] data = image.getData();
-                                val = FileUtils.writeImportBytes(data);
+                                val = DateUtil.getJavaDate((Double) val);
                             }
                         }
-                        ReflectUtils.invokeSetter(entity, propertyName, val);
+                        else if (Boolean.TYPE == fieldType || Boolean.class == fieldType)
+                        {
+                            val = Convert.toBool(val, false);
+                        }
+                        if (StringUtils.isNotNull(fieldType))
+                        {
+                            String propertyName = field.getName();
+                            if (StringUtils.isNotEmpty(attr.targetAttr()))
+                            {
+                                propertyName = field.getName() + "." + attr.targetAttr();
+                            }
+                            if (StringUtils.isNotEmpty(attr.readConverterExp()))
+                            {
+                                val = reverseByExp(Convert.toStr(val), attr.readConverterExp(), attr.separator());
+                            }
+                            else if (StringUtils.isNotEmpty(attr.dictType()))
+                            {
+                                val = reverseDictByExp(Convert.toStr(val), attr.dictType(), attr.separator());
+                            }
+                            else if (!attr.handler().equals(ExcelHandlerAdapter.class))
+                            {
+                                val = dataFormatHandlerAdapter(val, attr, null);
+                            }
+                            else if (ColumnType.IMAGE == attr.cellType() && StringUtils.isNotEmpty(pictures))
+                            {
+                                PictureData image = pictures.get(row.getRowNum() + "_" + entry.getKey());
+                                if (image == null)
+                                {
+                                    val = "";
+                                }
+                                else
+                                {
+                                    byte[] data = image.getData();
+                                    val = FileUtils.writeImportBytes(data);
+                                }
+                            }
+                            ReflectUtils.invokeSetter(entity, propertyName, val);
+                        }
                     }
+                    list.add(entity);
                 }
-                list.add(entity);
             }
         }
         return list;
@@ -623,6 +642,10 @@ public class ExcelUtil<T>
         }
         finally
         {
+            if (wb instanceof SXSSFWorkbook sxssf)
+            {
+                sxssf.dispose();
+            }
             IOUtils.closeQuietly(wb);
         }
     }
@@ -650,6 +673,10 @@ public class ExcelUtil<T>
         }
         finally
         {
+            if (wb instanceof SXSSFWorkbook sxssf)
+            {
+                sxssf.dispose();
+            }
             IOUtils.closeQuietly(wb);
             IOUtils.closeQuietly(out);
         }
@@ -1320,7 +1347,7 @@ public class ExcelUtil<T>
     {
         try
         {
-            Object instance = excel.handler().newInstance();
+            Object instance = excel.handler().getDeclaredConstructor().newInstance();
             Method formatMethod = excel.handler().getMethod("format", new Class[] { Object.class, String[].class, Cell.class, Workbook.class });
             value = formatMethod.invoke(instance, value, excel.args(), cell, this.wb);
         }
@@ -1694,8 +1721,7 @@ public class ExcelUtil<T>
                     {
                         XSSFPicture pic = (XSSFPicture) shape;
                         XSSFClientAnchor anchor = pic.getPreferredSize();
-                        CTMarker ctMarker = anchor.getFrom();
-                        String picIndex = ctMarker.getRow() + "_" + ctMarker.getCol();
+                        String picIndex = anchor.getRow1() + "_" + anchor.getCol1();
                         sheetIndexPicMap.put(picIndex, pic.getPictureData());
                     }
                 }

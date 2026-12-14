@@ -1,0 +1,5976 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "GliHub 3.0 AI-EHS 端云协同智能安全风控平台 API",
+    "description" : "涵盖确定性安全评价(Dow/LEC/TNT/SCL)、边缘计算网关(/ehs/edge/*)、7大AI选装插件管理与隐患治理全闭环 OpenAPI 3.1 契约。",
+    "version" : "3.0.0"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "paths" : {
+    "/system/user" : {
+      "put" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "edit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/resetPwd" : {
+      "put" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "resetPwd",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/profile" : {
+      "get" : {
+        "tags" : [ "sys-profile-controller" ],
+        "operationId" : "profile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "sys-profile-controller" ],
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/profile/updatePwd" : {
+      "put" : {
+        "tags" : [ "sys-profile-controller" ],
+        "operationId" : "updatePwd",
+        "parameters" : [ {
+          "name" : "oldPassword",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "newPassword",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/changeStatus" : {
+      "put" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "changeStatus",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/authRole" : {
+      "put" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "insertAuthRole",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "roleIds",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "edit_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "add_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/dataScope" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "dataScope",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/changeStatus" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "changeStatus_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/authUser/selectAll" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "selectAuthUserAll",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "userIds",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/authUser/cancel" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "cancelAuthUser",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysUserRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/authUser/cancelAll" : {
+      "put" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "cancelAuthUserAll",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "userIds",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/post" : {
+      "put" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "edit_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysPost"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "add_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysPost"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/notice" : {
+      "put" : {
+        "tags" : [ "sys-notice-controller" ],
+        "operationId" : "edit_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysNotice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-notice-controller" ],
+        "operationId" : "add_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysNotice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/menu" : {
+      "put" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "edit_4",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysMenu"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "add_4",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysMenu"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type" : {
+      "put" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "edit_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDictType"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "add_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDictType"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/data" : {
+      "put" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "edit_6",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDictData"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "add_6",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDictData"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dept" : {
+      "put" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "edit_7",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDept"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "add_7",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysDept"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config" : {
+      "put" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "edit_8",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysConfig"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "add_8",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SysConfig"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/models" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "listModels",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsVisionModel"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "editModel",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsVisionModel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "saveNewModel",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsVisionModel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/alerts/{alertId}/review" : {
+      "put" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "reviewAlert",
+        "parameters" : [ {
+          "name" : "alertId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/alerts/{alertId}/dismiss" : {
+      "put" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "dismissAlert",
+        "parameters" : [ {
+          "name" : "alertId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/alerts/{alertId}/convert-order" : {
+      "put" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "convertAlertToOrder",
+        "parameters" : [ {
+          "name" : "alertId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order" : {
+      "put" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "modify",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsHazardOrder"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsHazardOrder"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/hazard" : {
+      "put" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "editHazard",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsHazardProfile"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "addHazard",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsHazardProfile"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/nodes/{nodeCode}/status" : {
+      "put" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "updateNodeStatus",
+        "parameters" : [ {
+          "name" : "nodeCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/channels/roi" : {
+      "put" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "updateChannelRoi",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/profile/avatar" : {
+      "post" : {
+        "tags" : [ "sys-profile-controller" ],
+        "operationId" : "avatar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "avatarfile" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "avatarfile" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/importTemplate" : {
+      "post" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "importTemplate",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/user/importData" : {
+      "post" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "importData",
+        "parameters" : [ {
+          "name" : "file",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "binary"
+          }
+        }, {
+          "name" : "updateSupport",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/export" : {
+      "post" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysUser"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/role/export" : {
+      "post" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "export_1",
+        "parameters" : [ {
+          "name" : "role",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysRole"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/post/export" : {
+      "post" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "export_2",
+        "parameters" : [ {
+          "name" : "post",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysPost"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/dict/type/export" : {
+      "post" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "export_3",
+        "parameters" : [ {
+          "name" : "dictType",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDictType"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/dict/data/export" : {
+      "post" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "export_4",
+        "parameters" : [ {
+          "name" : "dictData",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDictData"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/system/config/export" : {
+      "post" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "export_5",
+        "parameters" : [ {
+          "name" : "config",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysConfig"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/login" : {
+      "post" : {
+        "tags" : [ "sys-login-controller" ],
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/detect/upload" : {
+      "post" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "detectUploadedImage",
+        "parameters" : [ {
+          "name" : "pointId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "deptId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "placeType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "production"
+          }
+        }, {
+          "name" : "modelCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "yolov5_helmet_local"
+          }
+        }, {
+          "name" : "promptText",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "confThres",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "number",
+            "format" : "double",
+            "default" : 0.35
+          }
+        }, {
+          "name" : "enableVlm",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/detect/sample" : {
+      "post" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "detectSampleImage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/tasks" : {
+      "get" : {
+        "tags" : [ "ehs-async-task-controller" ],
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "ehs-async-task-controller" ],
+        "operationId" : "submit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonMap"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/tasks/{taskId}/retry" : {
+      "post" : {
+        "tags" : [ "ehs-async-task-controller" ],
+        "operationId" : "retryDeadLetter",
+        "parameters" : [ {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/plugins/{pluginId}/toggle" : {
+      "post" : {
+        "tags" : [ "ehs-ai-plugin-controller" ],
+        "operationId" : "togglePlugin",
+        "parameters" : [ {
+          "name" : "pluginId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/plugins/profile" : {
+      "post" : {
+        "tags" : [ "ehs-ai-plugin-controller" ],
+        "operationId" : "switchPrecisionProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/plugins/open-vocab" : {
+      "post" : {
+        "tags" : [ "ehs-ai-plugin-controller" ],
+        "operationId" : "testOpenVocab",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order/{orderId}/rectify-upload" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "uploadRectifyAndRecheck",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "rectifyNote",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order/{orderId}/rectify-sample" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "rectifyWithSample",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/upload" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "uploadAndIngestDoc",
+        "parameters" : [ {
+          "name" : "docTitle",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "docCategory",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "STANDARD"
+          }
+        }, {
+          "name" : "standardCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "applicablePlaces",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "production,storage,auxiliary"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/ingest" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "ingestText",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/chat/stream" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "streamComplianceChat",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/tnt-impact" : {
+      "post" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "tntImpact",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/compute" : {
+      "post" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "computeDeterministic",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/calc-and-save" : {
+      "post" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "archiveCalc",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EhsEvalRecord"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/ai-report" : {
+      "post" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "generateAndSaveReport",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/ai-assist" : {
+      "post" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "aiParamAssist",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/emergency/simulate" : {
+      "post" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "simulateEmergency",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/register" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "registerNode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/ota/push" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "pushOtaModel",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/nodes/{nodeCode}/rotate-credential" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "rotateCredential",
+        "parameters" : [ {
+          "name" : "nodeCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/nodes/{nodeCode}/provision" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "provisionNode",
+        "parameters" : [ {
+          "name" : "nodeCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/nodes/{nodeCode}/bootstrap" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "issueBootstrap",
+        "parameters" : [ {
+          "name" : "nodeCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/heartbeat" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "heartbeat",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/enroll" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "enrollDevice",
+        "parameters" : [ {
+          "name" : "X-Edge-Bootstrap-Token",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/dlq/{dlqId}/replay" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "replayDlq",
+        "parameters" : [ {
+          "name" : "dlqId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/alerts/batch" : {
+      "post" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "receiveEdgeAlertsBatch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/uploads" : {
+      "post" : {
+        "tags" : [ "common-controller" ],
+        "operationId" : "uploadFiles",
+        "parameters" : [ {
+          "name" : "files",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "binary"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/upload" : {
+      "post" : {
+        "tags" : [ "common-controller" ],
+        "operationId" : "uploadFile",
+        "parameters" : [ {
+          "name" : "file",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "binary"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/list" : {
+      "get" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysUser"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/deptTree" : {
+      "get" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "deptTree",
+        "parameters" : [ {
+          "name" : "dept",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDept"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/authRole/{userId}" : {
+      "get" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "authRole",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/{userId}" : {
+      "get" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "getInfo",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/" : {
+      "get" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "getInfo_1",
+        "parameters" : [ ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/{roleId}" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "getInfo_2",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/optionselect" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "optionselect",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/list" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "role",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysRole"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/deptTree/{roleId}" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "deptTree_1",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/authUser/unallocatedList" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "unallocatedList",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysUser"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/authUser/allocatedList" : {
+      "get" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "allocatedList",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysUser"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/post/{postId}" : {
+      "get" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "getInfo_3",
+        "parameters" : [ {
+          "name" : "postId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/post/optionselect" : {
+      "get" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "optionselect_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/post/list" : {
+      "get" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "name" : "post",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysPost"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/notice/{noticeId}" : {
+      "get" : {
+        "tags" : [ "sys-notice-controller" ],
+        "operationId" : "getInfo_4",
+        "parameters" : [ {
+          "name" : "noticeId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/notice/list" : {
+      "get" : {
+        "tags" : [ "sys-notice-controller" ],
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "name" : "notice",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysNotice"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/menu/{menuId}" : {
+      "get" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "getInfo_5",
+        "parameters" : [ {
+          "name" : "menuId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "remove",
+        "parameters" : [ {
+          "name" : "menuId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/menu/treeselect" : {
+      "get" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "treeselect",
+        "parameters" : [ {
+          "name" : "menu",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysMenu"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/menu/roleMenuTreeselect/{roleId}" : {
+      "get" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "roleMenuTreeselect",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/menu/list" : {
+      "get" : {
+        "tags" : [ "sys-menu-controller" ],
+        "operationId" : "list_5",
+        "parameters" : [ {
+          "name" : "menu",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysMenu"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type/{dictId}" : {
+      "get" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "getInfo_6",
+        "parameters" : [ {
+          "name" : "dictId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type/optionselect" : {
+      "get" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "optionselect_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type/list" : {
+      "get" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "list_6",
+        "parameters" : [ {
+          "name" : "dictType",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDictType"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/data/{dictCode}" : {
+      "get" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "getInfo_7",
+        "parameters" : [ {
+          "name" : "dictCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/data/type/{dictType}" : {
+      "get" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "dictType",
+        "parameters" : [ {
+          "name" : "dictType",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/data/list" : {
+      "get" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "list_7",
+        "parameters" : [ {
+          "name" : "dictData",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDictData"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dept/{deptId}" : {
+      "get" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "getInfo_8",
+        "parameters" : [ {
+          "name" : "deptId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "remove_1",
+        "parameters" : [ {
+          "name" : "deptId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dept/list" : {
+      "get" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "list_8",
+        "parameters" : [ {
+          "name" : "dept",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysDept"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dept/list/exclude/{deptId}" : {
+      "get" : {
+        "tags" : [ "sys-dept-controller" ],
+        "operationId" : "excludeChild",
+        "parameters" : [ {
+          "name" : "deptId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config/{configId}" : {
+      "get" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "getInfo_9",
+        "parameters" : [ {
+          "name" : "configId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config/list" : {
+      "get" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "list_9",
+        "parameters" : [ {
+          "name" : "config",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/SysConfig"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config/configKey/{configKey}" : {
+      "get" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "getConfigKey",
+        "parameters" : [ {
+          "name" : "configKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/getRouters" : {
+      "get" : {
+        "tags" : [ "sys-login-controller" ],
+        "operationId" : "getRouters",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/getInfo" : {
+      "get" : {
+        "tags" : [ "sys-login-controller" ],
+        "operationId" : "getInfo_10",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/samples" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "builtInSamples",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/points" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "listPoints",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsCameraPoint"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/alerts" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "listAlerts",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsVisionAlert"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/alerts/{alertId}/evidence" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "downloadVerifiedEvidence",
+        "parameters" : [ {
+          "name" : "alertId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/plugins" : {
+      "get" : {
+        "tags" : [ "ehs-ai-plugin-controller" ],
+        "operationId" : "listPlugins",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order/{orderId}" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "detail",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order/list" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "list_10",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsHazardOrder"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/recommend" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "recommendLaws",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "placeType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "topK",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 4
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/docs" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "listDocs",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsKbDocument"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/docs/{docId}/chunks" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "listDocChunks",
+        "parameters" : [ {
+          "name" : "docId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/hazard/{hazardId}/graph" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "hazardGraph",
+        "parameters" : [ {
+          "name" : "hazardId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/hazard/profiles" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "listHazardProfiles",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsHazardProfile"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/records" : {
+      "get" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "listRecords",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsEvalRecord"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/evaluate/dynamic-status" : {
+      "get" : {
+        "tags" : [ "ehs-evaluate-controller" ],
+        "operationId" : "dynamicStatus",
+        "parameters" : [ {
+          "name" : "deptId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "placeType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "production"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/emergency/drills" : {
+      "get" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "listDrills",
+        "parameters" : [ {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/EhsEmergencyDrill"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TableDataInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/ota/models" : {
+      "get" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "listOtaModels",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/ota/download/{modelFile}" : {
+      "get" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "downloadOtaModel",
+        "parameters" : [ {
+          "name" : "modelFile",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/nodes" : {
+      "get" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "listNodes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/dlq" : {
+      "get" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "listDlq",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/edge/config/{nodeCode}" : {
+      "get" : {
+        "tags" : [ "ehs-edge-gateway-controller" ],
+        "operationId" : "getNodeConfig",
+        "parameters" : [ {
+          "name" : "nodeCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/dashboard/overview" : {
+      "get" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "dashboardOverview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/audit/verify-chain" : {
+      "get" : {
+        "tags" : [ "ehs-audit-controller" ],
+        "operationId" : "verifyChain",
+        "parameters" : [ {
+          "name" : "tenantId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/audit/logs" : {
+      "get" : {
+        "tags" : [ "ehs-audit-controller" ],
+        "operationId" : "listLogs",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/download" : {
+      "get" : {
+        "tags" : [ "common-controller" ],
+        "operationId" : "fileDownload",
+        "parameters" : [ {
+          "name" : "fileName",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "delete",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/common/download/resource" : {
+      "get" : {
+        "tags" : [ "common-controller" ],
+        "operationId" : "resourceDownload",
+        "parameters" : [ {
+          "name" : "resource",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/captchaImage" : {
+      "get" : {
+        "tags" : [ "captcha-controller" ],
+        "operationId" : "getCode",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/user/{userIds}" : {
+      "delete" : {
+        "tags" : [ "sys-user-controller" ],
+        "operationId" : "remove_2",
+        "parameters" : [ {
+          "name" : "userIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/role/{roleIds}" : {
+      "delete" : {
+        "tags" : [ "sys-role-controller" ],
+        "operationId" : "remove_3",
+        "parameters" : [ {
+          "name" : "roleIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/post/{postIds}" : {
+      "delete" : {
+        "tags" : [ "sys-post-controller" ],
+        "operationId" : "remove_4",
+        "parameters" : [ {
+          "name" : "postIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/notice/{noticeIds}" : {
+      "delete" : {
+        "tags" : [ "sys-notice-controller" ],
+        "operationId" : "remove_5",
+        "parameters" : [ {
+          "name" : "noticeIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type/{dictIds}" : {
+      "delete" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "remove_6",
+        "parameters" : [ {
+          "name" : "dictIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/type/refreshCache" : {
+      "delete" : {
+        "tags" : [ "sys-dict-type-controller" ],
+        "operationId" : "refreshCache",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/dict/data/{dictCodes}" : {
+      "delete" : {
+        "tags" : [ "sys-dict-data-controller" ],
+        "operationId" : "remove_7",
+        "parameters" : [ {
+          "name" : "dictCodes",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config/{configIds}" : {
+      "delete" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "remove_8",
+        "parameters" : [ {
+          "name" : "configIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/config/refreshCache" : {
+      "delete" : {
+        "tags" : [ "sys-config-controller" ],
+        "operationId" : "refreshCache_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/vision/models/{modelId}" : {
+      "delete" : {
+        "tags" : [ "ehs-vision-controller" ],
+        "operationId" : "removeModel",
+        "parameters" : [ {
+          "name" : "modelId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/order/{orderIds}" : {
+      "delete" : {
+        "tags" : [ "ehs-hazard-order-controller" ],
+        "operationId" : "remove_9",
+        "parameters" : [ {
+          "name" : "orderIds",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/kb/docs/{docId}" : {
+      "delete" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "deleteDoc",
+        "parameters" : [ {
+          "name" : "docId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ehs/hazard/{hazardId}" : {
+      "delete" : {
+        "tags" : [ "ehs-hazard-and-kb-controller" ],
+        "operationId" : "deleteHazard",
+        "parameters" : [ {
+          "name" : "hazardId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AjaxResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/" : {
+      "get" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_3",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "options" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_6",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_5",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [ "sys-index-controller" ],
+        "operationId" : "index_4",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "SysDept" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ancestors" : {
+            "type" : "string"
+          },
+          "deptName" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "orderNum" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leader" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 11,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "delFlag" : {
+            "type" : "string"
+          },
+          "parentName" : {
+            "type" : "string"
+          },
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SysDept"
+            }
+          }
+        },
+        "required" : [ "deptName", "orderNum" ]
+      },
+      "SysRole" : {
+        "type" : "object",
+        "properties" : {
+          "roleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "roleName" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "roleKey" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "roleSort" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dataScope" : {
+            "type" : "string"
+          },
+          "menuCheckStrictly" : {
+            "type" : "boolean"
+          },
+          "deptCheckStrictly" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "delFlag" : {
+            "type" : "string"
+          },
+          "flag" : {
+            "type" : "boolean"
+          },
+          "menuIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "deptIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "admin" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "roleKey", "roleName", "roleSort" ]
+      },
+      "SysUser" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userName" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "nickName" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "phonenumber" : {
+            "type" : "string",
+            "maxLength" : 11,
+            "minLength" : 0
+          },
+          "sex" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "delFlag" : {
+            "type" : "string"
+          },
+          "loginIp" : {
+            "type" : "string"
+          },
+          "loginDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dept" : {
+            "$ref" : "#/components/schemas/SysDept"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SysRole"
+            }
+          },
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "postIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "roleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "admin" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "userName" ]
+      },
+      "AjaxResult" : {
+        "type" : "object",
+        "additionalProperties" : { },
+        "properties" : {
+          "warn" : {
+            "type" : "boolean"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "error" : {
+            "type" : "boolean"
+          },
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SysUserRole" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "roleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "SysPost" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "postId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "postCode" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "postName" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "postSort" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "flag" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "postCode", "postName", "postSort" ]
+      },
+      "SysNotice" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "noticeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "noticeTitle" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "noticeType" : {
+            "type" : "string"
+          },
+          "noticeContent" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "noticeTitle" ]
+      },
+      "SysMenu" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "menuId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "menuName" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "parentName" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNum" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "path" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "component" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "isFrame" : {
+            "type" : "string"
+          },
+          "isCache" : {
+            "type" : "string"
+          },
+          "menuType" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "visible" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "perms" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SysMenu"
+            }
+          }
+        },
+        "required" : [ "menuName", "menuType", "orderNum" ]
+      },
+      "SysDictType" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "dictId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dictName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "dictType" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[a-z][a-z0-9_]*$"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "dictName", "dictType" ]
+      },
+      "SysDictData" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "dictCode" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dictSort" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dictLabel" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "dictValue" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "dictType" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "cssClass" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "listClass" : {
+            "type" : "string"
+          },
+          "isDefault" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "default" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "dictLabel", "dictType", "dictValue" ]
+      },
+      "SysConfig" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "configId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "configName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "configKey" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "configValue" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "configType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "configKey", "configName", "configValue" ]
+      },
+      "EhsVisionModel" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "modelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "modelCode" : {
+            "type" : "string"
+          },
+          "modelName" : {
+            "type" : "string"
+          },
+          "adapterType" : {
+            "type" : "string"
+          },
+          "taskType" : {
+            "type" : "string"
+          },
+          "weightsPath" : {
+            "type" : "string"
+          },
+          "labelsJson" : {
+            "type" : "string"
+          },
+          "confThreshold" : {
+            "type" : "number"
+          },
+          "iouThreshold" : {
+            "type" : "number"
+          },
+          "vlmReviewEnabled" : {
+            "type" : "boolean"
+          },
+          "vlmTriggerConf" : {
+            "type" : "number"
+          },
+          "applicablePlaces" : {
+            "type" : "string"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "runtimeReady" : {
+            "type" : "boolean"
+          },
+          "runtimeMessage" : {
+            "type" : "string"
+          },
+          "ioUThreshold" : {
+            "type" : "number"
+          }
+        }
+      },
+      "EhsHazardOrder" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNo" : {
+            "type" : "string"
+          },
+          "sourceType" : {
+            "type" : "string"
+          },
+          "alertId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deptName" : {
+            "type" : "string"
+          },
+          "placeType" : {
+            "type" : "string"
+          },
+          "hazardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hazardName" : {
+            "type" : "string"
+          },
+          "equipId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "equipName" : {
+            "type" : "string"
+          },
+          "hazardTitle" : {
+            "type" : "string"
+          },
+          "hazardCategory" : {
+            "type" : "string"
+          },
+          "riskLevel" : {
+            "type" : "string"
+          },
+          "legalBasis" : {
+            "type" : "string"
+          },
+          "rectifyMeasure" : {
+            "type" : "string"
+          },
+          "responsibleUserId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "responsibleName" : {
+            "type" : "string"
+          },
+          "deadline" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rectifyImageUrl" : {
+            "type" : "string"
+          },
+          "rectifyNote" : {
+            "type" : "string"
+          },
+          "aiRecheckPassed" : {
+            "type" : "boolean"
+          },
+          "aiRecheckComment" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tenantId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EhsHazardProfile" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "hazardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hazardCode" : {
+            "type" : "string"
+          },
+          "hazardName" : {
+            "type" : "string"
+          },
+          "placeType" : {
+            "type" : "string"
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deptName" : {
+            "type" : "string"
+          },
+          "leader" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "relatedEquipIds" : {
+            "type" : "string"
+          },
+          "chemicalName" : {
+            "type" : "string"
+          },
+          "casNo" : {
+            "type" : "string"
+          },
+          "criticalQtyTon" : {
+            "type" : "number"
+          },
+          "actualQtyTon" : {
+            "type" : "number"
+          },
+          "rIndex" : {
+            "type" : "number"
+          },
+          "majorHazardGrade" : {
+            "type" : "string"
+          },
+          "dowMf" : {
+            "type" : "number"
+          },
+          "combustionHeatKj" : {
+            "type" : "number"
+          },
+          "mapX" : {
+            "type" : "number"
+          },
+          "mapY" : {
+            "type" : "number"
+          },
+          "onDutyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "riskLevel" : {
+            "type" : "string"
+          },
+          "physicochemicalProps" : {
+            "type" : "string"
+          },
+          "emergencyMeasures" : {
+            "type" : "string"
+          },
+          "ppeRequirements" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tenantId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LoginBody" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "uuid" : {
+            "type" : "string"
+          }
+        }
+      },
+      "JsonMap" : {
+        "type" : "object",
+        "additionalProperties" : { },
+        "properties" : {
+          "empty" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "EhsEvalRecord" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "evalId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evalNo" : {
+            "type" : "string"
+          },
+          "placeType" : {
+            "type" : "string"
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "areaName" : {
+            "type" : "string"
+          },
+          "hazardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evalMethod" : {
+            "type" : "string"
+          },
+          "inputParamsJson" : {
+            "type" : "string"
+          },
+          "resultMetricsJson" : {
+            "type" : "string"
+          },
+          "riskGrade" : {
+            "type" : "string"
+          },
+          "dynamicAlertCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "openOrderCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reEvalRecommended" : {
+            "type" : "boolean"
+          },
+          "aiParamAdviceJson" : {
+            "type" : "string"
+          },
+          "aiReportMarkdown" : {
+            "type" : "string"
+          },
+          "evaluator" : {
+            "type" : "string"
+          },
+          "tenantId" : {
+            "type" : "string"
+          },
+          "algorithmVersion" : {
+            "type" : "string"
+          },
+          "formulaVersion" : {
+            "type" : "string"
+          },
+          "coefficientVersion" : {
+            "type" : "string"
+          },
+          "standardReference" : {
+            "type" : "string"
+          },
+          "calculationStepsJson" : {
+            "type" : "string"
+          },
+          "operatorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reviewerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "humanConfirmed" : {
+            "type" : "boolean"
+          },
+          "humanReviewStatus" : {
+            "type" : "string"
+          },
+          "aiContentSource" : {
+            "type" : "string"
+          },
+          "safetyDisclaimerAck" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TableDataInfo" : {
+        "type" : "object",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "items" : { },
+            "writeOnly" : true
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EhsCameraPoint" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "pointId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pointCode" : {
+            "type" : "string"
+          },
+          "pointName" : {
+            "type" : "string"
+          },
+          "placeType" : {
+            "type" : "string"
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deptName" : {
+            "type" : "string"
+          },
+          "hazardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hazardName" : {
+            "type" : "string"
+          },
+          "defaultModelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "defaultModelCode" : {
+            "type" : "string"
+          },
+          "streamProtocol" : {
+            "type" : "string"
+          },
+          "streamUrl" : {
+            "type" : "string"
+          },
+          "mapX" : {
+            "type" : "number"
+          },
+          "mapY" : {
+            "type" : "number"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EhsVisionAlert" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "alertId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "alertNo" : {
+            "type" : "string"
+          },
+          "pointId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pointName" : {
+            "type" : "string"
+          },
+          "deptId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deptName" : {
+            "type" : "string"
+          },
+          "placeType" : {
+            "type" : "string"
+          },
+          "modelCode" : {
+            "type" : "string"
+          },
+          "promptText" : {
+            "type" : "string"
+          },
+          "rawImageUrl" : {
+            "type" : "string"
+          },
+          "annotatedImageUrl" : {
+            "type" : "string"
+          },
+          "detectionsJson" : {
+            "type" : "string"
+          },
+          "inferenceMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vlmReviewed" : {
+            "type" : "boolean"
+          },
+          "vlmModel" : {
+            "type" : "string"
+          },
+          "isRealHazard" : {
+            "type" : "boolean"
+          },
+          "violationType" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "vlmDescription" : {
+            "type" : "string"
+          },
+          "vlmSuggestion" : {
+            "type" : "string"
+          },
+          "citedLawsJson" : {
+            "type" : "string"
+          },
+          "handleStatus" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eventId" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ackedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tenantId" : {
+            "type" : "string"
+          },
+          "modelVersion" : {
+            "type" : "string"
+          },
+          "modelSha256" : {
+            "type" : "string"
+          },
+          "quantizationType" : {
+            "type" : "string"
+          },
+          "inferenceBackend" : {
+            "type" : "string"
+          },
+          "maxConfidence" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "thresholdVersion" : {
+            "type" : "string"
+          },
+          "aiRawResultJson" : {
+            "type" : "string"
+          },
+          "humanReviewConclusion" : {
+            "type" : "string"
+          },
+          "finalConclusion" : {
+            "type" : "string"
+          },
+          "reviewerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evidenceSha256" : {
+            "type" : "string"
+          },
+          "retentionUntil" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "EhsKbDocument" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "noticeId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "docTitle" : {
+            "type" : "string"
+          },
+          "docCategory" : {
+            "type" : "string"
+          },
+          "standardCode" : {
+            "type" : "string"
+          },
+          "filePath" : {
+            "type" : "string"
+          },
+          "ocrEngine" : {
+            "type" : "string"
+          },
+          "chunkCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "parseStatus" : {
+            "type" : "string"
+          },
+          "tenantId" : {
+            "type" : "string"
+          },
+          "sourceAuthority" : {
+            "type" : "string"
+          },
+          "applicableRegion" : {
+            "type" : "string"
+          },
+          "applicableIndustry" : {
+            "type" : "string"
+          },
+          "effectiveDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "repealDate" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "docVersion" : {
+            "type" : "string"
+          },
+          "validityStatus" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EhsEmergencyDrill" : {
+        "type" : "object",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "remark" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "drillId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "drillNo" : {
+            "type" : "string"
+          },
+          "triggerType" : {
+            "type" : "string"
+          },
+          "alertId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hazardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hazardName" : {
+            "type" : "string"
+          },
+          "accidentType" : {
+            "type" : "string"
+          },
+          "leakMassKg" : {
+            "type" : "number"
+          },
+          "windDirection" : {
+            "type" : "string"
+          },
+          "windSpeedMs" : {
+            "type" : "number"
+          },
+          "tntEquivalentKg" : {
+            "type" : "number"
+          },
+          "r1DeathM" : {
+            "type" : "number"
+          },
+          "r2SeriousM" : {
+            "type" : "number"
+          },
+          "r3MinorM" : {
+            "type" : "number"
+          },
+          "r4PropertyM" : {
+            "type" : "number"
+          },
+          "affectedEquipJson" : {
+            "type" : "string"
+          },
+          "affectedStaffCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "actionCardMarkdown" : {
+            "type" : "string"
+          },
+          "aiContentSource" : {
+            "type" : "string"
+          },
+          "humanReviewStatus" : {
+            "type" : "string"
+          },
+          "tenantId" : {
+            "type" : "string"
+          }
+        }
+      }
+    }
+  }
+}

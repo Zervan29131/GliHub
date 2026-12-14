@@ -1,5 +1,7 @@
 package com.glihub.framework.aspectj;
 
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.AfterThrowing;
@@ -28,6 +30,17 @@ public class LogAspect
 
     /** 计算操作消耗时间 */
     private static final ThreadLocal<Long> TIME_THREADLOCAL = new NamedThreadLocal<Long>("Cost Time");
+    private static final Pattern SECRET_QUERY_PATTERN = Pattern.compile(
+            "(?i)(password|secret|token|credential|signature|authorization|apiKey|bootstrapToken)=([^&\\s]+)");
+
+    public static String redactSensitiveText(String raw)
+    {
+        if (raw == null || raw.isBlank())
+        {
+            return "";
+        }
+        return SECRET_QUERY_PATTERN.matcher(raw).replaceAll("$1=[REDACTED]");
+    }
 
     @Before(value = "@annotation(controllerLog)")
     public void doBefore(JoinPoint joinPoint, Log controllerLog)
@@ -54,13 +67,14 @@ public class LogAspect
             LoginUser loginUser = SecurityUtils.getLoginUser();
             String username = loginUser != null ? loginUser.getUsername() : "anonymous";
             String ip = IpUtils.getIpAddr();
-            String uri = ServletUtils.getRequest().getRequestURI();
+            String uri = redactSensitiveText(ServletUtils.getRequest().getRequestURI());
             String httpMethod = ServletUtils.getRequest().getMethod();
             long costTime = System.currentTimeMillis() - TIME_THREADLOCAL.get();
             if (e != null)
             {
                 log.warn("[操作异常] 模块={} 动作={} 用户={} IP={} {} {} 耗时={}ms 错误={}",
-                        controllerLog.title(), controllerLog.businessType(), username, ip, httpMethod, uri, costTime, e.getMessage());
+                        controllerLog.title(), controllerLog.businessType(), username, ip, httpMethod, uri, costTime,
+                        redactSensitiveText(e.getMessage()));
             }
             else
             {

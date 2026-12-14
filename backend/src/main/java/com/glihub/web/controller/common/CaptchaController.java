@@ -3,10 +3,9 @@ package com.glihub.web.controller.common;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
-import jakarta.annotation.Resource;
 import javax.imageio.ImageIO;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.util.FastByteArrayOutputStream;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,7 +15,7 @@ import com.glihub.common.constant.CacheConstants;
 import com.glihub.common.constant.Constants;
 import com.glihub.common.core.domain.AjaxResult;
 import com.glihub.common.core.redis.RedisCache;
-import com.glihub.common.utils.sign.Base64;
+import java.util.Base64;
 import com.glihub.common.utils.uuid.IdUtils;
 import com.glihub.system.service.ISysConfigService;
 
@@ -28,17 +27,22 @@ import com.glihub.system.service.ISysConfigService;
 @RestController
 public class CaptchaController
 {
-    @Resource(name = "captchaProducer")
-    private Producer captchaProducer;
+    private final Producer captchaProducer;
+    private final Producer captchaProducerMath;
+    private final RedisCache redisCache;
+    private final ISysConfigService configService;
 
-    @Resource(name = "captchaProducerMath")
-    private Producer captchaProducerMath;
-
-    @Autowired
-    private RedisCache redisCache;
-    
-    @Autowired
-    private ISysConfigService configService;
+    public CaptchaController(
+            @Qualifier("captchaProducer") Producer captchaProducer,
+            @Qualifier("captchaProducerMath") Producer captchaProducerMath,
+            RedisCache redisCache,
+            ISysConfigService configService)
+    {
+        this.captchaProducer = captchaProducer;
+        this.captchaProducerMath = captchaProducerMath;
+        this.redisCache = redisCache;
+        this.configService = configService;
+    }
     /**
      * 生成验证码
      */
@@ -88,7 +92,7 @@ public class CaptchaController
         }
 
         ajax.put("uuid", uuid);
-        ajax.put("img", Base64.encode(os.toByteArray()));
+        ajax.put("img", Base64.getEncoder().encodeToString(os.toByteArray()));
         return ajax;
     }
 }

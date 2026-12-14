@@ -1,26 +1,31 @@
 # ============================================================================
 # GliHub 3.0 多 Profile 跨平台容器编排 (macOS / Windows WSL2 / Linux amd64 & arm64)
 #
-# 1) 0-AI 纯核心确定性底座启动:  docker compose up -d
-# 2) 无独显 CPU INT8 推荐启动:   docker compose --profile cpu-int8 up -d
-# 3) 本地 Q4_K_M 全离线启动:     docker compose --profile local-q4 up -d
-# 4) 联同独立边缘节点一起启动:   docker compose --profile cpu-int8 --profile edge up -d
+# 1) core (0-AI 纯核心确定性底座):  docker compose up -d
+# 2) ai-lite / cpu-int8 无卡低精度: docker compose --profile cpu-int8 up -d
+#    (亦支持 --profile ai-lite / --profile ai-standard / --profile gpu)
+# 3) local-q4 本地 4-bit 全离线:    docker compose --profile local-q4 up -d
+# 4) edge 独立边缘节点联调:         docker compose --profile cpu-int8 --profile edge up -d
+# 5) observability 可选监控栈:      docker compose --profile observability up -d
 # ============================================================================
 
 services:
   postgres:
-    image: pgvector/pgvector:pg18
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg18}
     container_name: glihub-pg18
     restart: unless-stopped
+    cpus: ${PG_CPUS:-2.0}
+    mem_limit: ${PG_MEM_LIMIT:-1024m}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-glihub}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATA: /var/lib/postgresql/18/docker
       TZ: Asia/Shanghai
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - ${GLIHUB_DATA_DIR:-./data}/pgdata:/var/lib/postgresql/data
+      - ${GLIHUB_DATA_DIR:-./data}/pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-glihub}"]
       interval: 5s
@@ -28,12 +33,14 @@ services:
       retries: 12
 
   valkey:
-    image: valkey/valkey:9-alpine
+    image: ${VALKEY_IMAGE:-valkey/valkey:9-alpine}
     container_name: glihub-valkey9
     restart: unless-stopped
-    command: ["valkey-server", "--appendonly", "yes"]
+    cpus: ${VALKEY_CPUS:-0.5}
+    mem_limit: ${VALKEY_MEM_LIMIT:-384m}
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports:
-      - "${VALKEY_PORT:-6379}:6379"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${VALKEY_PORT:-6379}:6379"
     volumes:
       - ${GLIHUB_DATA_DIR:-./data}/valkey:/data
     healthcheck:
@@ -48,6 +55,8 @@ services:
       dockerfile: Dockerfile
     container_name: glihub-backend-jdk25
     restart: unless-stopped
+    cpus: ${BACKEND_CPUS:-2.0}
+    mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +64,13 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8080
+      JVM_GC_OPTS: ${JVM_GC_OPTS:--XX:+UseG1GC -XX:MaxGCPauseMillis=50}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseContainerSupport -XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=65.0 -XX:MaxDirectMemorySize=128m -XX:+IgnoreUnrecognizedVMOptions -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError}
+      HIKARI_MIN_IDLE: ${HIKARI_MIN_IDLE:-4}
+      HIKARI_MAX_POOL_SIZE: ${HIKARI_MAX_POOL_SIZE:-15}
+      REDIS_POOL_MAX_ACTIVE: ${REDIS_POOL_MAX_ACTIVE:-12}
+      EHS_AI_BULKHEAD_INTERACTIVE: ${EHS_AI_BULKHEAD_INTERACTIVE:-8}
+      EHS_AI_BULKHEAD_BACKGROUND: ${EHS_AI_BULKHEAD_BACKGROUND:-4}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-glihub}
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -67,10 +83,12 @@ services:
       GLIHUB_MODELS_DIR: /data/models
       GLIHUB_EDGE_SNAPS_DIR: /data/edge_snaps
       GLIHUB_UPLOAD_PATH: /data/uploads
-      EDGE_SHARED_TOKEN: ${EDGE_SHARED_TOKEN:-glihub-edge-shared-token-v3}
-      JWT_SECRET: ${JWT_SECRET:-glihub-v3-industrial-ehs-jwt-hmac-secret-key-2026-secure}
+      EDGE_SHARED_TOKEN: ${EDGE_SHARED_TOKEN:-}
+      EDGE_MASTER_KEY: ${EDGE_MASTER_KEY:-}
+      EDGE_OTA_PUBLIC_KEY: ${EDGE_OTA_PUBLIC_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-glihub-v3-jwt-secret}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
     volumes:
       - ${GLIHUB_DATA_DIR:-./data}:/data
 
@@ -80,13 +98,15 @@ services:
       dockerfile: Dockerfile
     container_name: glihub-frontend-vue35
     restart: unless-stopped
+    cpus: ${FRONTEND_CPUS:-0.5}
+    mem_limit: ${FRONTEND_MEM_LIMIT:-192m}
     depends_on:
       - backend
     ports:
       - "${FRONTEND_PORT:-8088}:80"
 
   ai-service:
-    profiles: ["cpu-int8", "local-q4", "gpu-pro", "ai"]
+    profiles: ["cpu-int8", "ai-lite", "ai-standard", "local-q4", "gpu", "gpu-pro", "ai"]
     build:
       context: ./ai-service
       dockerfile: Dockerfile
@@ -94,14 +114,24 @@ services:
         AI_EXTRAS: ${AI_EXTRAS:---extra cpu-int8}
     container_name: glihub-ai-service-v3
     restart: unless-stopped
+    cpus: ${AI_CPUS:-3.0}
+    mem_limit: ${AI_MEM_LIMIT:-2048m}
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       DEPLOY_PROFILE: ${DEPLOY_PROFILE:-cpu-int8}
       DEFAULT_PRECISION: int8
+      COMPLIANCE_MODE: ${COMPLIANCE_MODE:-dev}
+      RESTRICTED_MODEL_LICENSE_ACK: ${RESTRICTED_MODEL_LICENSE_ACK:-false}
       AI_SERVICE_HOST: 0.0.0.0
       AI_SERVICE_PORT: 8090
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
+      ORT_INTRA_THREADS: ${ORT_INTRA_THREADS:-4}
+      ORT_INTER_THREADS: ${ORT_INTER_THREADS:-1}
+      OPENCV_NUM_THREADS: ${OPENCV_NUM_THREADS:-2}
+      INFERENCE_CONCURRENCY: ${INFERENCE_CONCURRENCY:-2}
+      MAX_MODEL_MEMORY_MB: ${MAX_MODEL_MEMORY_MB:-512}
       DATA_DIR: /data
       MODELS_DIR: /data/models
       OUTPUT_DIR: /data/ai_outputs
@@ -117,17 +147,17 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
     ports:
-      - "${AI_SERVICE_PORT:-8090}:8090"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${AI_SERVICE_PORT:-8090}:8090"
     volumes:
       - ${GLIHUB_DATA_DIR:-./data}:/data
 
   ollama:
     profiles: ["local-q4"]
-    image: ollama/ollama:latest
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.6.2}
     container_name: glihub-ollama-q4
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:11434:11434"
     volumes:
       - ${GLIHUB_DATA_DIR:-./data}/ollama:/root/.ollama
 
@@ -138,16 +168,60 @@ services:
       dockerfile: Dockerfile.edge
     container_name: glihub-edge-yolo26
     restart: unless-stopped
+    cpus: ${EDGE_CPUS:-2.0}
+    mem_limit: ${EDGE_MEM_LIMIT:-1024m}
     environment:
-      EDGE_NODE_CODE: edge-docker-01
+      EDGE_NODE_CODE: ${EDGE_NODE_CODE:-edge-docker-01}
       EDGE_NODE_NAME: 容器化边缘视觉节点
+      EDGE_HOST: 0.0.0.0
       EDGE_CENTER_URL: http://backend:8080
-      EDGE_TOKEN: ${EDGE_SHARED_TOKEN:-glihub-edge-shared-token-v3}
+      EDGE_CPU_THREADS: ${EDGE_CPU_THREADS:-2}
+      ORT_INTRA_THREADS: ${ORT_INTRA_THREADS:-2}
+      ORT_INTER_THREADS: ${ORT_INTER_THREADS:-1}
+      OPENCV_NUM_THREADS: ${OPENCV_NUM_THREADS:-2}
+      EDGE_CREDENTIAL_ID: ${EDGE_CREDENTIAL_ID:-}
+      EDGE_DEVICE_SECRET: ${EDGE_DEVICE_SECRET:-}
+      EDGE_BOOTSTRAP_TOKEN: ${EDGE_BOOTSTRAP_TOKEN:-}
+      EDGE_OTA_PUBLIC_KEY: ${EDGE_OTA_PUBLIC_KEY:-}
+      EDGE_COMPLIANCE_MODE: ${EDGE_COMPLIANCE_MODE:-dev}
+      EDGE_RESTRICTED_LICENSE_ACK: ${EDGE_RESTRICTED_LICENSE_ACK:-false}
       EDGE_PRECISION: int8
       EDGE_PRIMARY_MODEL: /data/models/yolo26n.int8.onnx
       EDGE_HELMET_MODEL: /data/models/yolov5_helmet.int8.onnx
     ports:
-      - "${EDGE_PORT:-8091}:8091"
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${EDGE_PORT:-8091}:8091"
     volumes:
       - ${GLIHUB_DATA_DIR:-./data}/models:/data/models:ro
       - ${GLIHUB_DATA_DIR:-./data}/calib_samples:/data/calib_samples:ro
+      - ${GLIHUB_DATA_DIR:-./data}/edge_node:/app/edge_data
+
+  prometheus:
+    profiles: ["observability"]
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.2.1}
+    container_name: glihub-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    ports:
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${GLIHUB_DATA_DIR:-./data}/prometheus:/prometheus
+
+  grafana:
+    profiles: ["observability"]
+    image: ${GRAFANA_IMAGE:-grafana/grafana-oss:11.5.2}
+    container_name: glihub-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-grafana-p1}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "${GLIHUB_BIND_ADDR:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ${GLIHUB_DATA_DIR:-./data}/grafana:/var/lib/grafana

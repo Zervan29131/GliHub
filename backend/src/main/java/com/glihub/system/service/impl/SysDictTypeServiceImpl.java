@@ -3,14 +3,15 @@ package com.glihub.system.service.impl;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.glihub.common.constant.UserConstants;
 import com.glihub.common.core.domain.entity.SysDictData;
 import com.glihub.common.core.domain.entity.SysDictType;
+import com.glihub.common.core.redis.RedisCache;
 import com.glihub.common.exception.ServiceException;
 import com.glihub.common.utils.DictUtils;
 import com.glihub.common.utils.StringUtils;
@@ -24,20 +25,26 @@ import com.glihub.system.service.ISysDictTypeService;
  * @author glihub
  */
 @Service
-public class SysDictTypeServiceImpl implements ISysDictTypeService
+public class SysDictTypeServiceImpl implements ISysDictTypeService, SmartInitializingSingleton
 {
-    @Autowired
-    private SysDictTypeMapper dictTypeMapper;
+    private final SysDictTypeMapper dictTypeMapper;
+    private final SysDictDataMapper dictDataMapper;
+    private final RedisCache redisCache;
 
-    @Autowired
-    private SysDictDataMapper dictDataMapper;
+    public SysDictTypeServiceImpl(SysDictTypeMapper dictTypeMapper, SysDictDataMapper dictDataMapper, RedisCache redisCache)
+    {
+        this.dictTypeMapper = dictTypeMapper;
+        this.dictDataMapper = dictDataMapper;
+        this.redisCache = Objects.requireNonNull(redisCache, "redisCache");
+    }
 
     /**
-     * 项目启动时，初始化字典到缓存
+     * 所有单例 Bean 就绪后初始化字典到缓存
      */
-    @PostConstruct
-    public void init()
+    @Override
+    public void afterSingletonsInstantiated()
     {
+        Objects.requireNonNull(redisCache);
         loadingDictCache();
     }
 
@@ -189,7 +196,7 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService
      * @return 结果
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateDictType(SysDictType dict)
     {
         SysDictType oldDict = dictTypeMapper.selectDictTypeById(dict.getDictId());

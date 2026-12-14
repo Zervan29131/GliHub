@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.glihub.common.annotation.DataScope;
 import com.glihub.common.constant.UserConstants;
@@ -29,11 +28,14 @@ import com.glihub.system.service.ISysDeptService;
 @Service
 public class SysDeptServiceImpl implements ISysDeptService
 {
-    @Autowired
-    private SysDeptMapper deptMapper;
+    private final SysDeptMapper deptMapper;
+    private final SysRoleMapper roleMapper;
 
-    @Autowired
-    private SysRoleMapper roleMapper;
+    public SysDeptServiceImpl(SysDeptMapper deptMapper, SysRoleMapper roleMapper)
+    {
+        this.deptMapper = deptMapper;
+        this.roleMapper = roleMapper;
+    }
 
     /**
      * 查询部门管理数据

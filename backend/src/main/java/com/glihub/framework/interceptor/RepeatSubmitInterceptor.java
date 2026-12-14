@@ -3,20 +3,18 @@ package com.glihub.framework.interceptor;
 import java.lang.reflect.Method;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import com.alibaba.fastjson2.JSON;
 import com.glihub.common.annotation.RepeatSubmit;
 import com.glihub.common.core.domain.AjaxResult;
 import com.glihub.common.utils.ServletUtils;
+import com.glihub.common.utils.json.JsonUtils;
 
 /**
  * 防止重复提交拦截器
  *
  * @author glihub
  */
-@Component
 public abstract class RepeatSubmitInterceptor implements HandlerInterceptor
 {
     @Override
@@ -32,7 +30,7 @@ public abstract class RepeatSubmitInterceptor implements HandlerInterceptor
                 if (this.isRepeatSubmit(request, annotation))
                 {
                     AjaxResult ajaxResult = AjaxResult.error(annotation.message());
-                    ServletUtils.renderString(response, JSON.toJSONString(ajaxResult));
+                    ServletUtils.renderString(response, JsonUtils.toJsonString(ajaxResult));
                     return false;
                 }
             }

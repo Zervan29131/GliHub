@@ -36,6 +36,7 @@ public class EhsHazardOrder extends BaseEntity
     private Boolean aiRecheckPassed;
     private String aiRecheckComment;
     private String status;
+    private String tenantId;
 
     public Long getOrderId() { return orderId; }
     public void setOrderId(Long orderId) { this.orderId = orderId; }
@@ -108,4 +109,7 @@ public class EhsHazardOrder extends BaseEntity
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
 }

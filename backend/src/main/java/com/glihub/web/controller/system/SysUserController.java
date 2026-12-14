@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.ArrayUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +25,8 @@ import com.glihub.common.core.page.TableDataInfo;
 import com.glihub.common.enums.BusinessType;
 import com.glihub.common.utils.SecurityUtils;
 import com.glihub.common.utils.StringUtils;
+import com.glihub.common.utils.file.FileUploadUtils;
+import com.glihub.common.utils.file.MimeTypeUtils;
 import com.glihub.common.utils.poi.ExcelUtil;
 import com.glihub.system.service.ISysDeptService;
 import com.glihub.system.service.ISysPostService;
@@ -41,17 +42,22 @@ import com.glihub.system.service.ISysUserService;
 @RequestMapping("/system/user")
 public class SysUserController extends BaseController
 {
-    @Autowired
-    private ISysUserService userService;
+    private final ISysUserService userService;
+    private final ISysRoleService roleService;
+    private final ISysDeptService deptService;
+    private final ISysPostService postService;
 
-    @Autowired
-    private ISysRoleService roleService;
-
-    @Autowired
-    private ISysDeptService deptService;
-
-    @Autowired
-    private ISysPostService postService;
+    public SysUserController(
+            ISysUserService userService,
+            ISysRoleService roleService,
+            ISysDeptService deptService,
+            ISysPostService postService)
+    {
+        this.userService = userService;
+        this.roleService = roleService;
+        this.deptService = deptService;
+        this.postService = postService;
+    }
 
     /**
      * 获取用户列表
@@ -80,6 +86,16 @@ public class SysUserController extends BaseController
     @PostMapping("/importData")
     public AjaxResult importData(MultipartFile file, boolean updateSupport) throws Exception
     {
+        if (file == null || file.isEmpty())
+        {
+            return error("导入文件不能为空");
+        }
+        if (file.getSize() > FileUploadUtils.DEFAULT_MAX_OFFICE_SIZE)
+        {
+            return error("导入 Excel 文件大小不能超过 10 MB");
+        }
+        FileUploadUtils.assertAllowed(file, MimeTypeUtils.EXCEL_EXTENSION);
+        FileUploadUtils.assertMagicHeaderMatchesExtension(file, FileUploadUtils.getExtension(file));
         ExcelUtil<SysUser> util = new ExcelUtil<SysUser>(SysUser.class);
         List<SysUser> userList = util.importExcel(file.getInputStream());
         String operName = getUsername();

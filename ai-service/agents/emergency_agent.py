@@ -107,4 +107,7 @@ async def generate_emergency_action_card(
         "evacuation_perimeter_m": evac_perimeter,
         "report_checklist": report_checklist,
         "generated_by": settings.llm_model if settings.llm_api_key else "glihub-emergency-tactical-engine-v2",
+        "content_source": settings.llm_model if settings.llm_api_key else "glihub-emergency-tactical-engine-v2",
+        "human_review_required": True,
+        "safety_boundary_notice": "应急行动卡仅作辅助调度与演练支持，现场 SIS/ESD 紧急切断须由独立安全仪表系统与授权指挥员执行。",
     }

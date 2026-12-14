@@ -19,9 +19,9 @@ import com.glihub.common.utils.StringUtils;
 public final class SpringUtils implements BeanFactoryPostProcessor, ApplicationContextAware 
 {
     /** Spring应用上下文环境 */
-    private static ConfigurableListableBeanFactory beanFactory;
+    private static volatile ConfigurableListableBeanFactory beanFactory;
 
-    private static ApplicationContext applicationContext;
+    private static volatile ApplicationContext applicationContext;
 
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException 
@@ -120,7 +120,15 @@ public final class SpringUtils implements BeanFactoryPostProcessor, ApplicationC
     @SuppressWarnings("unchecked")
     public static <T> T getAopProxy(T invoker)
     {
-        return (T) AopContext.currentProxy();
+        try
+        {
+            Object proxy = AopContext.currentProxy();
+            return proxy != null ? (T) proxy : invoker;
+        }
+        catch (IllegalStateException ex)
+        {
+            return invoker;
+        }
     }
 
     /**

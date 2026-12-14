@@ -140,14 +140,19 @@ public class FileUtils
      */
     public static boolean checkAllowDownload(String resource)
     {
-        // 禁止目录上跳级别
-        if (StringUtils.contains(resource, ".."))
+        if (StringUtils.isEmpty(resource) || resource.indexOf('\0') >= 0)
+        {
+            return false;
+        }
+        String norm = resource.replace('\\', '/');
+        // 禁止目录上跳或任意绝对路径下载
+        if (norm.contains("..") || norm.startsWith("/etc/") || norm.startsWith("/proc/") || norm.contains(":"))
         {
             return false;
         }
 
         // 检查允许下载的文件规则
-        if (ArrayUtils.contains(MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION, FileTypeUtils.getFileType(resource)))
+        if (ArrayUtils.contains(MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION, FileTypeUtils.getFileType(norm)))
         {
             return true;
         }

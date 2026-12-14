@@ -35,6 +35,7 @@ public class EhsHazardProfile extends BaseEntity
     private String emergencyMeasures;
     private String ppeRequirements;
     private String status;
+    private String tenantId;
 
     public Long getHazardId() { return hazardId; }
     public void setHazardId(Long hazardId) { this.hazardId = hazardId; }
@@ -110,4 +111,7 @@ public class EhsHazardProfile extends BaseEntity
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
 }

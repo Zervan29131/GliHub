@@ -1,8 +1,11 @@
 package com.glihub.framework.manager;
 
+import java.util.concurrent.ScheduledExecutorService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import com.glihub.common.utils.Threads;
 import jakarta.annotation.PreDestroy;
 
 /**
@@ -14,6 +17,13 @@ import jakarta.annotation.PreDestroy;
 public class ShutdownManager
 {
     private static final Logger logger = LoggerFactory.getLogger("sys-user");
+
+    private final ScheduledExecutorService scheduledExecutorService;
+
+    public ShutdownManager(@Qualifier("scheduledExecutorService") ScheduledExecutorService scheduledExecutorService)
+    {
+        this.scheduledExecutorService = scheduledExecutorService;
+    }
 
     @PreDestroy
     public void destroy()
@@ -30,6 +40,7 @@ public class ShutdownManager
         {
             logger.info("====关闭后台任务任务线程池====");
             AsyncManager.me().shutdown();
+            Threads.shutdownAndAwaitTermination(scheduledExecutorService);
         }
         catch (Exception e)
         {

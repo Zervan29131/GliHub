@@ -12,5 +12,10 @@
   "default_precision_cpu": "int8",
   "required_imports": ["pypdf"],
   "fallback_behavior": "未配置 VL-OCR 端点时自动回退本地轻量 PP-OCR INT8 / pypdf 结构化条款切分器。",
-  "entrypoint": "plugins.mod_ocr.plugin:OcrDocumentPlugin"
+  "entrypoint": "plugins.mod_ocr.plugin:OcrDocumentPlugin",
+  "software_license": "BSD-3-Clause (pypdf) + MIT/Apache-2.0 (ONNX Runtime / OpenCV / PP-OCR)",
+  "model_license": "DeepSeek-OCR (MIT/Model License) / PP-OCR (Apache-2.0); remote API subject to provider ToS",
+  "commercial_status": "PERMISSIVE",
+  "requires_commercial_ack": false,
+  "license_notice": "内置 PDF 解析回退链使用 pypdf（BSD-3-Clause）；如接入 DeepSeek-OCR 2 远端端点或下载外部权重，请核对上游模型协议与数据出境合规要求。"
 }

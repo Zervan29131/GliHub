@@ -1,6 +1,7 @@
 package com.glihub.common.core.domain.model;
 
-import com.alibaba.fastjson2.annotation.JSONField;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.glihub.common.core.domain.entity.SysUser;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -13,6 +14,7 @@ import java.util.Set;
  * 
  * @author glihub
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class LoginUser implements UserDetails
 {
     private static final long serialVersionUID = 1L;
@@ -120,23 +122,24 @@ public class LoginUser implements UserDetails
         this.token = token;
     }
 
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public String getPassword()
     {
-        return user.getPassword();
+        return user != null ? user.getPassword() : null;
     }
 
+    @JsonIgnore
     @Override
     public String getUsername()
     {
-        return user.getUserName();
+        return user != null ? user.getUserName() : null;
     }
 
     /**
      * 账户是否未过期,过期无法验证
      */
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isAccountNonExpired()
     {
@@ -148,7 +151,7 @@ public class LoginUser implements UserDetails
      * 
      * @return
      */
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isAccountNonLocked()
     {
@@ -160,7 +163,7 @@ public class LoginUser implements UserDetails
      * 
      * @return
      */
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isCredentialsNonExpired()
     {
@@ -172,7 +175,7 @@ public class LoginUser implements UserDetails
      * 
      * @return
      */
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isEnabled()
     {
@@ -259,7 +262,7 @@ public class LoginUser implements UserDetails
         this.user = user;
     }
 
-    @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities()
     {

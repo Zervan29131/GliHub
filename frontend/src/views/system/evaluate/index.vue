@@ -9,6 +9,13 @@
       class="mb14"
       :title="riskBanner.warningMessage"
     />
+    <el-alert
+      type="info"
+      show-icon
+      :closable="false"
+      class="mb14"
+      title="安全管理决策支持边界声明：四大评价算法由后端/本地确定性数学内核执行，AI 仅提供待复核参数建议与辅助文本，严禁作为 SIS/ESD 或安全联锁控制依据。"
+    />
 
     <!-- 评价场所、作业区与一键生成评价报告 -->
     <el-card shadow="never" class="mb16">
@@ -304,34 +311,53 @@
   </div>
 </template>
 
-<script setup name="Evaluate">
+<script setup lang="ts" name="Evaluate">
 import { ElMessage } from 'element-plus'
-import { listDept } from '@/api/system/dept'
 import {
-  getDynamicRiskStatus,
-  saveEvalCalc,
-  requestAiEvalAssist,
   generateAiEvalReport,
-  queryTntSpatialImpact,
+  getDynamicRiskStatus,
   listHazardProfiles,
-  recommendKbLaws
+  queryTntSpatialImpact,
+  recommendKbLaws,
+  requestAiEvalAssist,
+  saveEvalCalc
 } from '@/api/ehs'
+import { listDept } from '@/api/system/dept'
+import { AiEvalAssistDataSchema, DowAiParamsSchema, LecAiParamsSchema } from '@/schemas/ehsSchemas'
+import type { ApiResponse, RiskTagType } from '@/types/api'
+import type {
+  DowFormState,
+  DowResultState,
+  DynamicRiskStatus,
+  EvalMethod,
+  HazardProfileItem,
+  KbCitationItem,
+  LecFormState,
+  LecResultState,
+  PlaceType,
+  SclChecklistItem,
+  SpatialImpactResult,
+  SysDeptItem,
+  TntFormState,
+  TntResultState
+} from '@/types/ehs'
+import { calculateDow, calculateLec, calculateSclSummary, calculateTnt } from '@/utils/ehsCalc'
 
-const placeType = ref('production')
-const activeTab = ref('dow')
+const placeType = ref<PlaceType>('production')
+const activeTab = ref<'dow' | 'lec' | 'consequence' | 'scl'>('dow')
 const evaluator = ref('注册安全工程师')
 const generatingReport = ref(false)
 
-const allDepts = ref([])
+const allDepts = ref<SysDeptItem[]>([])
 const selectedDeptId = ref(103)
-const hazardProfiles = ref([])
+const hazardProfiles = ref<HazardProfileItem[]>([])
 
-const riskBanner = reactive({
+const riskBanner = reactive<DynamicRiskStatus>({
   reEvalTriggered: false,
   warningMessage: ''
 })
 
-const filteredDepts = computed(() => {
+const filteredDepts = computed<SysDeptItem[]>(() => {
   if (!allDepts.value.length) {
     return [
       { deptId: 103, deptName: '采油作业区' },
@@ -339,11 +365,11 @@ const filteredDepts = computed(() => {
       { deptId: 111, deptName: '中心变配电与空压站' }
     ]
   }
-  return allDepts.value.filter(d => d.parentId && Number(d.parentId) >= 100)
+  return allDepts.value.filter((d) => d.parentId && Number(d.parentId) >= 100)
 })
 
-const currentAreaName = computed(() => {
-  const found = filteredDepts.value.find(d => d.deptId === selectedDeptId.value)
+const currentAreaName = computed<string>(() => {
+  const found = filteredDepts.value.find((d) => d.deptId === selectedDeptId.value)
   return found ? found.deptName : '采油作业区'
 })
 
@@ -355,75 +381,77 @@ const dowPresets = [
   { name: '氢气（H2）', mf: 21 }
 ]
 const dowPreset = ref(dowPresets[0].name)
-const dowForm = reactive({ unitName: '甲醇精馏反应单元', mf: 16, f1: 2.0, f2: 1.9, cFactor: 0.72 })
-const dowResult = reactive({ f3: '3.80', fei: '60.80', compensatedFei: '43.78', radius: '15.56', area: '761.08', level: '较轻', tagType: 'info', compLevel: '最轻', compTagType: 'success' })
+const dowForm = reactive<DowFormState>({ unitName: '甲醇精馏反应单元', mf: 16, f1: 2.0, f2: 1.9, cFactor: 0.72 })
+const dowResult = reactive<DowResultState>({
+  f3: '3.80',
+  fei: '60.80',
+  compensatedFei: '43.78',
+  radius: '15.56',
+  area: '761.08',
+  level: '较轻',
+  tagType: 'info' as RiskTagType,
+  compLevel: '最轻',
+  compTagType: 'success' as RiskTagType
+})
 
-function evalDowGrade(v) {
-  if (v <= 60) return { level: '最轻（1~60）', tagType: 'success' }
-  if (v <= 96) return { level: '较轻（61~96）', tagType: 'info' }
-  if (v <= 127) return { level: '中等（97~127）', tagType: 'warning' }
-  if (v <= 158) return { level: '很大（128~158）', tagType: 'danger' }
-  return { level: '非常大（>158）', tagType: 'danger' }
-}
-
-function applyDowPreset(name) {
-  const f = dowPresets.find(p => p.name === name)
-  if (f) { dowForm.mf = f.mf; calcDow() }
+function applyDowPreset(name: string) {
+  const f = dowPresets.find((p) => p.name === name)
+  if (f) {
+    dowForm.mf = f.mf
+    calcDow()
+  }
 }
 
 function calcDow() {
-  const f3 = Math.min(Number(dowForm.f1) * Number(dowForm.f2), 8.0)
-  const fei = Number(dowForm.mf) * f3
-  const compFei = fei * Number(dowForm.cFactor)
-  const r = 0.256 * fei
-  const s = Math.PI * r * r
-  const g1 = evalDowGrade(fei)
-  const g2 = evalDowGrade(compFei)
-  dowResult.f3 = f3.toFixed(2)
-  dowResult.fei = fei.toFixed(2)
-  dowResult.compensatedFei = compFei.toFixed(2)
-  dowResult.radius = r.toFixed(2)
-  dowResult.area = s.toFixed(2)
-  dowResult.level = g1.level; dowResult.tagType = g1.tagType
-  dowResult.compLevel = g2.level; dowResult.compTagType = g2.tagType
+  Object.assign(dowResult, calculateDow(dowForm))
 }
 
 // ==================== 2. LEC ====================
 const lecOptionsL = [
-  { value: 10, label: '完全可以预料' }, { value: 6, label: '相当可能' }, { value: 3, label: '可能，但不经常' },
-  { value: 1, label: '可能性小，完全意外' }, { value: 0.5, label: '很不可能' }, { value: 0.2, label: '极不可能' }
+  { value: 10, label: '完全可以预料' },
+  { value: 6, label: '相当可能' },
+  { value: 3, label: '可能，但不经常' },
+  { value: 1, label: '可能性小，完全意外' },
+  { value: 0.5, label: '很不可能' },
+  { value: 0.2, label: '极不可能' }
 ]
 const lecOptionsE = [
-  { value: 10, label: '连续暴露' }, { value: 6, label: '每天工作时间内暴露' },
-  { value: 3, label: '每周一次暴露' }, { value: 2, label: '每月一次暴露' }, { value: 1, label: '每年几次暴露' }
+  { value: 10, label: '连续暴露' },
+  { value: 6, label: '每天工作时间内暴露' },
+  { value: 3, label: '每周一次暴露' },
+  { value: 2, label: '每月一次暴露' },
+  { value: 1, label: '每年几次暴露' }
 ]
 const lecOptionsC = [
-  { value: 100, label: '10人以上死亡' }, { value: 40, label: '3~9人死亡' }, { value: 15, label: '1~2人死亡' },
-  { value: 7, label: '严重伤残' }, { value: 3, label: '重大伤残' }, { value: 1, label: '轻伤' }
+  { value: 100, label: '10人以上死亡' },
+  { value: 40, label: '3~9人死亡' },
+  { value: 15, label: '1~2人死亡' },
+  { value: 7, label: '严重伤残' },
+  { value: 3, label: '重大伤残' },
+  { value: 1, label: '轻伤' }
 ]
-const lecForm = reactive({ jobName: '生产装置动火与受限空间巡检作业', l: 3, e: 6, c: 7 })
-const lecResult = reactive({ d: '126.00', grade: '3级风险', levelText: '显著危险，需要整改', tagType: 'warning', advice: '' })
+const lecForm = reactive<LecFormState>({ jobName: '生产装置动火与受限空间巡检作业', l: 3, e: 6, c: 7 })
+const lecResult = reactive<LecResultState>({
+  d: '126.00',
+  grade: '3级风险',
+  levelText: '显著危险，需要整改',
+  tagType: 'warning',
+  advice: ''
+})
 
 function calcLec() {
-  const d = Number(lecForm.l) * Number(lecForm.e) * Number(lecForm.c)
-  lecResult.d = d.toFixed(2)
-  if (d > 320) {
-    Object.assign(lecResult, { grade: '1级风险（极其危险）', levelText: '立即停止作业', tagType: 'danger', advice: '必须立即停产整顿，彻底消除重大隐患后方可恢复。' })
-  } else if (d >= 160) {
-    Object.assign(lecResult, { grade: '2级风险（高度危险）', levelText: '需立即整改', tagType: 'danger', advice: '立即采取工程联锁与专项防护措施降低风险。' })
-  } else if (d >= 70) {
-    Object.assign(lecResult, { grade: '3级风险（显著危险）', levelText: '限期整改', tagType: 'warning', advice: '严格落实特殊作业许可票证与专人现场监护。' })
-  } else if (d >= 20) {
-    Object.assign(lecResult, { grade: '4级风险（一般危险）', levelText: '需要注意', tagType: 'info', advice: '加强日常岗位规程抽查与个体防护穿戴检查。' })
-  } else {
-    Object.assign(lecResult, { grade: '5级风险（稍有危险）', levelText: '风险可接受', tagType: 'success', advice: '维持常态化安全巡检。' })
-  }
+  Object.assign(lecResult, calculateLec(lecForm))
 }
 
 // ==================== 3. TNT 平面同心圆模拟 ====================
-const simForm = reactive({ hazardId: 2, wf: 5000, alpha: 0.04, qf: 19930, qtnt: 4520 })
-const simResult = reactive({ wtnt: '0.00', r1: '0.00', r2: '0.00', r3: '0.00', r4: '0.00' })
-const spatialImpact = reactive({ affectedStaffInR3: 0, affectedEquips: [], spatialNodes: [], centerHazard: null })
+const simForm = reactive<TntFormState>({ hazardId: 2, wf: 5000, alpha: 0.04, qf: 19930, qtnt: 4520 })
+const simResult = reactive<TntResultState>({ wtnt: '0.00', r1: '0.00', r2: '0.00', r3: '0.00', r4: '0.00' })
+const spatialImpact = reactive<SpatialImpactResult>({
+  affectedStaffInR3: 0,
+  affectedEquips: [],
+  spatialNodes: [],
+  centerHazard: null
+})
 
 const centerCoords = computed(() => {
   const c = spatialImpact.centerHazard
@@ -431,8 +459,8 @@ const centerCoords = computed(() => {
   return { cx: Number(c.mapX) * 6, cy: Number(c.mapY) * 4.4 }
 })
 
-function onHazardSelect(hzId) {
-  const hz = hazardProfiles.value.find(h => h.hazardId === hzId)
+function onHazardSelect(hzId: number) {
+  const hz = hazardProfiles.value.find((h) => h.hazardId === hzId)
   if (hz && Number(hz.combustionHeatKj) > 0) {
     simForm.qf = Number(hz.combustionHeatKj)
   }
@@ -440,56 +468,44 @@ function onHazardSelect(hzId) {
 }
 
 function calcSimAndImpact() {
-  const wtnt = (Number(simForm.alpha) * Number(simForm.wf) * Number(simForm.qf)) / Number(simForm.qtnt)
-  const cbrt = Math.cbrt(Math.max(wtnt, 0.001))
-  const r1 = 13.6 * Math.pow(Math.max(wtnt, 0.001) / 1000, 0.37)
-  const r2 = 3.4 * cbrt
-  const r3 = 6.3 * cbrt
-  const r4 = (4.6 * cbrt) / Math.pow(1 + Math.pow(3175 / Math.max(wtnt, 0.001), 2), 1 / 6)
-
-  simResult.wtnt = wtnt.toFixed(2)
-  simResult.r1 = r1.toFixed(2)
-  simResult.r2 = r2.toFixed(2)
-  simResult.r3 = r3.toFixed(2)
-  simResult.r4 = r4.toFixed(2)
-
+  Object.assign(simResult, calculateTnt(simForm))
   queryTntSpatialImpact({
     hazardId: simForm.hazardId,
     r1: Number(simResult.r1),
     r2: Number(simResult.r2),
     r3: Number(simResult.r3),
     r4: Number(simResult.r4)
-  }).then(res => {
-    if (res && res.data) {
-      Object.assign(spatialImpact, res.data)
-    }
-  }).catch(() => {})
+  })
+    .then((res) => {
+      if (res && res.data) {
+        Object.assign(spatialImpact, res.data)
+      }
+    })
+    .catch(() => {})
 }
 
 // ==================== 4. SCL 安全检查表 ====================
-const tableData = ref([
+const tableData = ref<SclChecklistItem[]>([
   { name: '生产、储存危险物品建设项目应当依法进行安全评价，配备专职安全生产管理人员。', standard: '《安全生产法》第32条', result: '符合', remark: '已配备注册安全工程师' },
   { name: '从业人员进入作业现场必须正确佩戴和使用符合国家标准的劳动防护用品（安全帽、防护服等）。', standard: '《安全生产法》第45条、第57条', result: '符合', remark: '视觉监控实时巡检' },
   { name: '动火、受限空间等特殊作业前必须开展气体分析并办理安全作业票，落实专人监护。', standard: 'GB 30871-2022', result: '符合', remark: '票证齐全' }
 ])
 
-const sclStats = computed(() => {
-  const list = tableData.value.filter(i => i.result !== '不适用')
-  const pass = list.filter(i => i.result === '符合').length
-  const fail = list.filter(i => i.result === '不符合').length
-  const rate = list.length ? Math.round((pass / list.length) * 100) : 100
-  return { total: tableData.value.length, pass, fail, rate }
-})
+const sclStats = computed(() => calculateSclSummary(tableData.value))
 
 function recommendSclFromRag() {
-  const qMap = { production: '动火 受限空间 个体防护', storage: '危化品储存 重大危险源 防雷防静电', auxiliary: '安全设施 隐患排查' }
-  recommendKbLaws({ query: qMap[placeType.value] || '安全生产', placeType: placeType.value, topK: 3 }).then(res => {
-    const items = res.data || []
+  const qMap: Record<PlaceType, string> = {
+    production: '动火 受限空间 个体防护',
+    storage: '危化品储存 重大危险源 防雷防静电',
+    auxiliary: '安全设施 隐患排查'
+  }
+  recommendKbLaws({ query: qMap[placeType.value] || '安全生产', placeType: placeType.value, topK: 3 }).then((res) => {
+    const items: KbCitationItem[] = res.data || []
     let added = 0
-    items.forEach(it => {
-      const std = `${it.doc_title || it.docTitle} ${it.clause_no || it.clauseNo}`
-      const txt = it.chunk_text || it.chunkText
-      if (!tableData.value.some(r => r.standard === std)) {
+    items.forEach((it) => {
+      const std = `${it.doc_title || it.docTitle || ''} ${it.clause_no || it.clauseNo || ''}`.trim()
+      const txt = it.chunk_text || it.chunkText || ''
+      if (!tableData.value.some((r) => r.standard === std)) {
         tableData.value.push({ name: txt, standard: std, result: '符合', remark: 'RAG知识库自动导入' })
         added++
       }
@@ -502,15 +518,23 @@ const addDialogVisible = ref(false)
 const newItem = reactive({ name: '', standard: '' })
 function confirmAddItem() {
   if (!newItem.name.trim()) return
-  tableData.value.push({ name: newItem.name.trim(), standard: newItem.standard.trim() || '企业安全制度', result: '符合', remark: '' })
-  newItem.name = ''; newItem.standard = ''
+  tableData.value.push({
+    name: newItem.name.trim(),
+    standard: newItem.standard.trim() || '企业安全制度',
+    result: '符合',
+    remark: ''
+  })
+  newItem.name = ''
+  newItem.standard = ''
   addDialogVisible.value = false
 }
 
 function exportChecklistCsv() {
   const headers = ['序号', '检查项目', '法规标准依据', '检查结果', '备注']
   const rows = tableData.value.map((r, i) => [i + 1, `"${r.name}"`, `"${r.standard}"`, r.result, `"${r.remark || ''}"`])
-  const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')], {
+    type: 'text/csv;charset=utf-8;'
+  })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `GliHub_${currentAreaName.value}_SCL检查表.csv`
@@ -518,37 +542,76 @@ function exportChecklistCsv() {
 }
 
 // ==================== AI 参数辅助 & 归档 & 报告生成 ====================
-const assistDialog = reactive({ open: false, method: 'LEC', params: {}, rationales: [] })
+interface AssistDialogState {
+  open: boolean
+  method: 'DOW' | 'LEC'
+  params: Record<string, unknown>
+  rationales: string[]
+  source: string
+}
 
-function askAiAssist(method) {
+const assistDialog = reactive<AssistDialogState>({
+  open: false,
+  method: 'LEC',
+  params: {},
+  rationales: [],
+  source: 'AI_DRAFT'
+})
+const lastConfirmedAiAdvice = ref<{
+  method: 'DOW' | 'LEC'
+  suggestedParams: Record<string, unknown>
+  confirmedAt: string
+} | null>(null)
+
+function askAiAssist(method: 'DOW' | 'LEC') {
   requestAiEvalAssist({
     evalMethod: method,
     placeType: placeType.value,
     deptId: selectedDeptId.value,
     areaName: currentAreaName.value
-  }).then(res => {
-    if (res && res.data) {
+  }).then((res) => {
+    const parsed = AiEvalAssistDataSchema.safeParse(res?.data)
+    if (parsed.success) {
       assistDialog.method = method
-      assistDialog.params = res.data.recommended_params || {}
-      assistDialog.rationales = res.data.rationale_items || []
+      assistDialog.params = parsed.data.recommended_params
+      assistDialog.rationales = parsed.data.rationale_items
+      assistDialog.source = parsed.data.human_review_status
       assistDialog.open = true
+    } else {
+      ElMessage.warning('AI 推荐响应结构校验未通过，请使用确定性输入参数')
     }
   })
 }
 
 function applyAssistParams() {
+  const p = assistDialog.params || {}
   if (assistDialog.method === 'DOW') {
-    Object.assign(dowForm, assistDialog.params)
+    const checked = DowAiParamsSchema.safeParse(p)
+    if (!checked.success) {
+      ElMessage.error('AI 建议的 Dow 参数超出合法物理边界，已拦截')
+      return
+    }
+    Object.assign(dowForm, checked.data)
     calcDow()
   } else {
-    Object.assign(lecForm, assistDialog.params)
+    const checked = LecAiParamsSchema.safeParse(p)
+    if (!checked.success) {
+      ElMessage.error('AI 建议的 LEC 参数超出合法评估区间，已拦截')
+      return
+    }
+    Object.assign(lecForm, checked.data)
     calcLec()
   }
+  lastConfirmedAiAdvice.value = {
+    method: assistDialog.method,
+    suggestedParams: { ...p },
+    confirmedAt: new Date().toISOString()
+  }
   assistDialog.open = false
-  ElMessage.success('已应用建议参数并完成确定性公式重算')
+  ElMessage.success('已人工审核确认 AI 建议参数并完成确定性公式重算')
 }
 
-function archiveSingle(method, inputObj, resultObj, grade) {
+function archiveSingle(method: EvalMethod, inputObj: object, resultObj: object, grade: string) {
   saveEvalCalc({
     placeType: placeType.value,
     deptId: selectedDeptId.value,
@@ -557,9 +620,16 @@ function archiveSingle(method, inputObj, resultObj, grade) {
     inputParamsJson: JSON.stringify(inputObj),
     resultMetricsJson: JSON.stringify(resultObj),
     riskGrade: grade,
-    evaluator: evaluator.value
+    evaluator: evaluator.value,
+    humanConfirmed: true,
+    humanReviewStatus: 'HUMAN_CONFIRMED',
+    safetyDisclaimerAck: true,
+    aiParamAdviceJson:
+      lastConfirmedAiAdvice.value && lastConfirmedAiAdvice.value.method === method
+        ? JSON.stringify(lastConfirmedAiAdvice.value)
+        : null
   }).then(() => {
-    ElMessage.success(`${method} 评价结果已归档入库`)
+    ElMessage.success(`${method} 评价结果已由后端确定性引擎复核并归档入库`)
   })
 }
 
@@ -579,7 +649,7 @@ function handleGenerateReport() {
       scl: sclStats.value
     }
   })
-    .then(res => {
+    .then((res) => {
       reportDialog.markdown = res.data?.report_markdown || ''
       reportDialog.open = true
       ElMessage.success('AI 安全评价报告生成并自动归档成功')
@@ -589,10 +659,11 @@ function handleGenerateReport() {
     })
 }
 
-function exportReportFile(ext) {
-  const content = ext === 'doc'
-    ? `<html><head><meta charset="utf-8"></head><body><pre style="font-family:SimSun,serif;white-space:pre-wrap;">${reportDialog.markdown}</pre></body></html>`
-    : reportDialog.markdown
+function exportReportFile(ext: 'doc' | 'md') {
+  const content =
+    ext === 'doc'
+      ? `<html><head><meta charset="utf-8"></head><body><pre style="font-family:SimSun,serif;white-space:pre-wrap;">${reportDialog.markdown}</pre></body></html>`
+      : reportDialog.markdown
   const mime = ext === 'doc' ? 'application/msword;charset=utf-8' : 'text/markdown;charset=utf-8'
   const blob = new Blob([content], { type: mime })
   const a = document.createElement('a')
@@ -602,12 +673,14 @@ function exportReportFile(ext) {
 }
 
 function refreshDynamicRisk() {
-  getDynamicRiskStatus({ deptId: selectedDeptId.value, placeType: placeType.value }).then(res => {
-    if (res && res.data) Object.assign(riskBanner, res.data)
-  }).catch(() => {})
+  getDynamicRiskStatus({ deptId: selectedDeptId.value, placeType: placeType.value })
+    .then((res) => {
+      if (res && res.data) Object.assign(riskBanner, res.data)
+    })
+    .catch(() => {})
 }
 
-function handlePlaceChange(val) {
+function handlePlaceChange(val: PlaceType) {
   if (val === 'production') selectedDeptId.value = 103
   else if (val === 'storage') selectedDeptId.value = 108
   else selectedDeptId.value = 111
@@ -621,16 +694,24 @@ function onDeptChange() {
 onMounted(() => {
   calcDow()
   calcLec()
-  listDept().then(res => { allDepts.value = res.data || [] }).catch(() => {})
-  listHazardProfiles().then(res => {
-    hazardProfiles.value = res.data || []
-    if (hazardProfiles.value.length) {
-      simForm.hazardId = hazardProfiles.value[0].hazardId
-      onHazardSelect(simForm.hazardId)
-    } else {
+  listDept()
+    .then((res: ApiResponse<unknown>) => {
+      allDepts.value = (res.data as SysDeptItem[]) || []
+    })
+    .catch(() => {})
+  listHazardProfiles()
+    .then((res) => {
+      hazardProfiles.value = res.data || []
+      if (hazardProfiles.value.length) {
+        simForm.hazardId = hazardProfiles.value[0].hazardId
+        onHazardSelect(simForm.hazardId)
+      } else {
+        calcSimAndImpact()
+      }
+    })
+    .catch(() => {
       calcSimAndImpact()
-    }
-  }).catch(() => { calcSimAndImpact() })
+    })
   refreshDynamicRisk()
 })
 </script>

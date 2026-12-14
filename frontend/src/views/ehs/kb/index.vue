@@ -107,15 +107,17 @@
   </div>
 </template>
 
-<script setup name="EhsVectorKb">
+<script setup lang="ts" name="EhsVectorKb">
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listKbDocs, listKbDocChunks, ingestKbText, uploadKbFile, deleteKbDoc, recommendKbLaws } from '@/api/ehs'
+import { deleteKbDoc, ingestKbText, listKbDocChunks, listKbDocs, recommendKbLaws, uploadKbFile } from '@/api/ehs'
+import type { IdLike, UploadRequestOptions } from '@/types/api'
+import type { KbChunkItem, KbCitationItem, KbDocumentItem } from '@/types/ehs'
 
 const searchQuery = ref('未佩戴安全帽与个体防护规定')
-const searchHits = ref([])
-const docs = ref([])
-const activeDoc = ref(null)
-const chunks = ref([])
+const searchHits = ref<KbCitationItem[]>([])
+const docs = ref<KbDocumentItem[]>([])
+const activeDoc = ref<KbDocumentItem | null>(null)
+const chunks = ref<KbChunkItem[]>([])
 const uploading = ref(false)
 const ingestOpen = ref(false)
 
@@ -127,7 +129,7 @@ const ingestForm = reactive({
 })
 
 function loadDocs() {
-  listKbDocs().then(res => {
+  listKbDocs().then((res) => {
     docs.value = res.data || []
     if (docs.value.length && !activeDoc.value) {
       selectDoc(docs.value[0])
@@ -135,16 +137,16 @@ function loadDocs() {
   })
 }
 
-function selectDoc(row) {
+function selectDoc(row: KbDocumentItem) {
   activeDoc.value = row
-  listKbDocChunks(row.docId).then(res => {
+  listKbDocChunks(row.docId).then((res) => {
     chunks.value = res.data || []
   })
 }
 
 function runSemanticSearch() {
   if (!searchQuery.value.trim()) return
-  recommendKbLaws({ query: searchQuery.value.trim(), topK: 4 }).then(res => {
+  recommendKbLaws({ query: searchQuery.value.trim(), topK: 4 }).then((res) => {
     searchHits.value = res.data || []
   })
 }
@@ -156,7 +158,7 @@ function submitTextIngest() {
   }
   uploading.value = true
   ingestKbText(ingestForm)
-    .then(res => {
+    .then((res) => {
       ElMessage.success(`入库完成，共切分 ${res.data?.chunk_count || 1} 条向量切片`)
       ingestOpen.value = false
       activeDoc.value = null
@@ -167,14 +169,14 @@ function submitTextIngest() {
     })
 }
 
-function handleDocFileUpload(options) {
+function handleDocFileUpload(options: UploadRequestOptions) {
   const fd = new FormData()
   fd.append('file', options.file)
   fd.append('docTitle', options.file.name)
   fd.append('docCategory', 'STANDARD')
   uploading.value = true
   uploadKbFile(fd)
-    .then(res => {
+    .then((res) => {
       ElMessage.success(`文件解析入库成功，生成 ${res.data?.chunk_count || 0} 条法规切片`)
       activeDoc.value = null
       loadDocs()
@@ -184,7 +186,7 @@ function handleDocFileUpload(options) {
     })
 }
 
-function handleDelete(docId) {
+function handleDelete(docId: IdLike) {
   ElMessageBox.confirm('确认删除该文献及其全部向量切片吗？', '提示', { type: 'warning' })
     .then(() => deleteKbDoc(docId))
     .then(() => {

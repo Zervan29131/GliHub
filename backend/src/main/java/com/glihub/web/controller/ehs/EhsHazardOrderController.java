@@ -3,8 +3,6 @@ package com.glihub.web.controller.ehs;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.glihub.common.config.GliHubConfig;
@@ -14,55 +12,49 @@ import com.glihub.common.core.domain.AjaxResult;
 import com.glihub.common.core.page.TableDataInfo;
 import com.glihub.common.utils.file.FileUploadUtils;
 import com.glihub.ehs.domain.EhsHazardOrder;
-import com.glihub.ehs.mapper.EhsHazardOrderMapper;
 import com.glihub.ehs.service.EhsClosedLoopService;
 
 @RestController
 @RequestMapping("/ehs/order")
 public class EhsHazardOrderController extends BaseController
 {
-    @Autowired
-    private EhsHazardOrderMapper orderMapper;
-    @Autowired
-    private EhsClosedLoopService closedLoopService;
+    private final EhsClosedLoopService closedLoopService;
+
+    public EhsHazardOrderController(EhsClosedLoopService closedLoopService)
+    {
+        this.closedLoopService = closedLoopService;
+    }
 
     @GetMapping("/list")
     public TableDataInfo list(EhsHazardOrder query)
     {
         startPage();
-        List<EhsHazardOrder> rows = orderMapper.selectOrderList(query);
+        List<EhsHazardOrder> rows = closedLoopService.selectOrderList(query);
         return getDataTable(rows);
     }
 
     @GetMapping("/{orderId}")
     public AjaxResult detail(@PathVariable Long orderId)
     {
-        return success(orderMapper.selectOrderById(orderId));
+        return success(closedLoopService.selectOrderById(orderId));
     }
 
     @PostMapping
     public AjaxResult create(@RequestBody EhsHazardOrder order)
     {
-        if (order.getOrderNo() == null || order.getOrderNo().isEmpty())
-        {
-            order.setOrderNo("HD-" + System.currentTimeMillis() + "-" + ThreadLocalRandom.current().nextInt(10, 99));
-        }
-        order.setCreateBy(safeUser());
-        orderMapper.insertOrder(order);
-        return success(order);
+        return success(closedLoopService.createOrder(order, safeUser()));
     }
 
     @PutMapping
     public AjaxResult modify(@RequestBody EhsHazardOrder order)
     {
-        order.setUpdateBy(safeUser());
-        return toAjax(orderMapper.updateOrder(order));
+        return toAjax(closedLoopService.updateOrder(order, safeUser()));
     }
 
     @DeleteMapping("/{orderIds}")
     public AjaxResult remove(@PathVariable Long[] orderIds)
     {
-        return toAjax(orderMapper.deleteOrderByIds(orderIds));
+        return toAjax(closedLoopService.deleteOrderByIds(orderIds));
     }
 
     @PostMapping("/{orderId}/rectify-upload")
@@ -88,7 +80,11 @@ public class EhsHazardOrderController extends BaseController
         {
             return error("非法路径");
         }
-        File sampleFile = new File(GliHubConfig.getSampleImageDir(), sampleRel).getAbsoluteFile();
+        File sampleFile = GliHubConfig.resolveSampleImageFile(sampleRel);
+        if (!sampleFile.exists())
+        {
+            return error("样本图像不存在: " + sampleRel);
+        }
         String note = String.valueOf(body.getOrDefault("rectifyNote", "现场已完成安全帽补戴与违章整改复查"));
         Map<String, Object> res = closedLoopService.submitOrderRectification(
                 orderId, sampleFile.getAbsolutePath(), "/sample-images/" + sampleRel, note, safeUser());

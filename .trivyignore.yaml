@@ -1,0 +1,15 @@
+# GliHub 3.0 Trivy Vulnerability Ignore Registry
+# Synchronized with security/vulnerability-exceptions.json (max expiry enforced by supply_chain_guard.py)
+vulnerabilities:
+  - id: GHSA-fgmj-fm8m-jvvx
+    expired_at: 2027-03-31
+    statement: "echarts <6.1.0 moderate option-merge advisory; GliHub builds chart options deterministically from typed objects. Upgrade planned with ECharts 6 migration."
+  - id: GHSA-4x64-245j-54h4
+    expired_at: 2027-03-31
+    statement: "css-what transitive devDependency via @vue/test-utils; excluded from frontend production dist bundle."
+  - id: GHSA-qxr8-q827-836c
+    expired_at: 2027-03-31
+    statement: "glob transitive devDependency via build tooling; excluded from production Nginx image."
+  - id: GHSA-g3hv-75wg-m249
+    expired_at: 2027-03-31
+    statement: "minimatch transitive devDependency via Vite build plugins; excluded from production runtime."

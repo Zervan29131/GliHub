@@ -28,6 +28,9 @@ public class EhsEmergencyDrill extends BaseEntity
     private String affectedEquipJson;
     private Integer affectedStaffCount;
     private String actionCardMarkdown;
+    private String aiContentSource;
+    private String humanReviewStatus;
+    private String tenantId;
 
     public Long getDrillId() { return drillId; }
     public void setDrillId(Long drillId) { this.drillId = drillId; }
@@ -82,4 +85,13 @@ public class EhsEmergencyDrill extends BaseEntity
 
     public String getActionCardMarkdown() { return actionCardMarkdown; }
     public void setActionCardMarkdown(String actionCardMarkdown) { this.actionCardMarkdown = actionCardMarkdown; }
+
+    public String getAiContentSource() { return aiContentSource; }
+    public void setAiContentSource(String aiContentSource) { this.aiContentSource = aiContentSource; }
+
+    public String getHumanReviewStatus() { return humanReviewStatus; }
+    public void setHumanReviewStatus(String humanReviewStatus) { this.humanReviewStatus = humanReviewStatus; }
+
+    public String getTenantId() { return tenantId; }
+    public void setTenantId(String tenantId) { this.tenantId = tenantId; }
 }

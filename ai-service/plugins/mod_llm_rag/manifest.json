@@ -12,5 +12,10 @@
   "default_precision_cpu": "int8",
   "required_imports": ["httpx", "psycopg"],
   "fallback_behavior": "停用或离线时，报告生成切换至「国家注册安全工程师标准确定性 Markdown 模板」，检索切换至本地词法与特征向量混合检索引擎。",
-  "entrypoint": "plugins.mod_llm_rag.plugin:LlmRagPlugin"
+  "entrypoint": "plugins.mod_llm_rag.plugin:LlmRagPlugin",
+  "software_license": "MIT/BSD (httpx/fastapi) + LGPL-3.0 (psycopg/libpq runtime)",
+  "model_license": "Model-dependent: Qwen3-8B / Qwen3-Embedding-0.6B (Apache-2.0); DeepSeek-R1 (MIT); verify Ollama/remote provider ToS",
+  "commercial_status": "PERMISSIVE_WITH_LGPL_RUNTIME",
+  "requires_commercial_ack": false,
+  "license_notice": "psycopg 采用 LGPL-3.0 协议，闭源分发时需保持动态链接可替换性或提供合规声明；外接商用大模型需遵守对应模型卡与 API 服务条款。"
 }

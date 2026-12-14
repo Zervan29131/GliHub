@@ -28,6 +28,7 @@
         <result property="emergencyMeasures"    column="emergency_measures" />
         <result property="ppeRequirements"      column="ppe_requirements" />
         <result property="status"               column="status" />
+        <result property="tenantId"             column="tenant_id" />
         <result property="createTime"           column="create_time" />
     </resultMap>
 
@@ -50,6 +51,9 @@
         <result property="affectedEquipJson"  column="affected_equip_json" />
         <result property="affectedStaffCount" column="affected_staff_count" />
         <result property="actionCardMarkdown" column="action_card_markdown" />
+        <result property="aiContentSource"    column="ai_content_source" />
+        <result property="humanReviewStatus"  column="human_review_status" />
+        <result property="tenantId"           column="tenant_id" />
         <result property="createBy"           column="create_by" />
         <result property="createTime"         column="create_time" />
     </resultMap>
@@ -60,7 +64,7 @@
                h.chemical_name, h.cas_no, h.critical_qty_ton, h.actual_qty_ton, h.r_index,
                h.major_hazard_grade, h.dow_mf, h.combustion_heat_kj, h.map_x, h.map_y,
                h.on_duty_count, h.risk_level, h.physicochemical_props, h.emergency_measures,
-               h.ppe_requirements, h.status, h.create_time
+               h.ppe_requirements, h.status, h.tenant_id, h.create_time
         FROM ehs_hazard_profile h
         LEFT JOIN sys_dept d ON h.dept_id = d.dept_id
     </sql>
@@ -68,6 +72,7 @@
     <select id="selectProfileList" parameterType="com.glihub.ehs.domain.EhsHazardProfile" resultMap="EhsHazardProfileResult">
         <include refid="selectProfileVo" />
         <where>
+            <if test="tenantId != null and tenantId != ''">AND h.tenant_id = #{tenantId}</if>
             <if test="hazardName != null and hazardName != ''">AND (h.hazard_name ILIKE '%' || #{hazardName} || '%' OR h.chemical_name ILIKE '%' || #{hazardName} || '%')</if>
             <if test="placeType != null and placeType != ''">AND h.place_type = #{placeType}</if>
             <if test="deptId != null">AND h.dept_id = #{deptId}</if>
@@ -87,14 +92,14 @@
             chemical_name, cas_no, critical_qty_ton, actual_qty_ton, r_index,
             major_hazard_grade, dow_mf, combustion_heat_kj, map_x, map_y,
             on_duty_count, risk_level, physicochemical_props, emergency_measures, ppe_requirements,
-            status, create_by, create_time
+            status, tenant_id, create_by, create_time
         ) VALUES (
             #{hazardCode}, #{hazardName}, COALESCE(#{placeType}, 'production'), #{deptId}, COALESCE(#{relatedEquipIds}, ''),
             #{chemicalName}, #{casNo}, COALESCE(#{criticalQtyTon}, 0), COALESCE(#{actualQtyTon}, 0), COALESCE(#{rIndex}, 0),
             COALESCE(#{majorHazardGrade}, '非重大危险源'), COALESCE(#{dowMf}, 16), COALESCE(#{combustionHeatKj}, 19930),
             COALESCE(#{mapX}, 50), COALESCE(#{mapY}, 50), COALESCE(#{onDutyCount}, 4), COALESCE(#{riskLevel}, '较大风险'),
             #{physicochemicalProps}, #{emergencyMeasures}, #{ppeRequirements},
-            '0', COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
+            '0', COALESCE(#{tenantId}, 'default-enterprise'), COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
         )
     </insert>
 
@@ -134,10 +139,11 @@
                dr.accident_type, dr.leak_mass_kg, dr.wind_direction, dr.wind_speed_ms,
                dr.tnt_equivalent_kg, dr.r1_death_m, dr.r2_serious_m, dr.r3_minor_m, dr.r4_property_m,
                dr.affected_equip_json::text AS affected_equip_json, dr.affected_staff_count,
-               dr.action_card_markdown, dr.create_by, dr.create_time
+               dr.action_card_markdown, dr.ai_content_source, dr.human_review_status, dr.tenant_id, dr.create_by, dr.create_time
         FROM ehs_emergency_drill dr
         LEFT JOIN ehs_hazard_profile h ON dr.hazard_id = h.hazard_id
         <where>
+            <if test="tenantId != null and tenantId != ''">AND dr.tenant_id = #{tenantId}</if>
             <if test="hazardId != null">AND dr.hazard_id = #{hazardId}</if>
         </where>
         ORDER BY dr.drill_id DESC
@@ -147,7 +153,7 @@
         INSERT INTO ehs_emergency_drill (
             drill_no, trigger_type, alert_id, hazard_id, accident_type, leak_mass_kg,
             wind_direction, wind_speed_ms, tnt_equivalent_kg, r1_death_m, r2_serious_m, r3_minor_m, r4_property_m,
-            affected_equip_json, affected_staff_count, action_card_markdown, create_by, create_time
+            affected_equip_json, affected_staff_count, action_card_markdown, ai_content_source, human_review_status, tenant_id, create_by, create_time
         ) VALUES (
             #{drillNo}, COALESCE(#{triggerType}, 'MANUAL_SIM'), #{alertId}, #{hazardId},
             COALESCE(#{accidentType}, '可燃介质泄漏爆炸'), COALESCE(#{leakMassKg}, 2000),
@@ -155,7 +161,8 @@
             COALESCE(#{tntEquivalentKg}, 0), COALESCE(#{r1DeathM}, 0), COALESCE(#{r2SeriousM}, 0),
             COALESCE(#{r3MinorM}, 0), COALESCE(#{r4PropertyM}, 0),
             CAST(COALESCE(#{affectedEquipJson}, '[]') AS jsonb), COALESCE(#{affectedStaffCount}, 0),
-            #{actionCardMarkdown}, COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
+            #{actionCardMarkdown}, COALESCE(#{aiContentSource}, 'DETERMINISTIC_ENGINE'),
+            COALESCE(#{humanReviewStatus}, 'PENDING_REVIEW'), COALESCE(#{tenantId}, 'default-enterprise'), COALESCE(#{createBy}, 'admin'), CURRENT_TIMESTAMP
         )
     </insert>
 
